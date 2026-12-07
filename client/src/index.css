@@ -463,25 +463,69 @@ body {
   margin-bottom: 0.9rem;
 }
 .spinner {
+  display: inline-block;
+  flex: none;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--color-primary-soft) 100%);
-  box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.08);
-  animation: spin 0.75s linear infinite;
+  /* Vivid orange arc fading to transparent, cut into a thin ring by the mask. */
+  background: conic-gradient(
+    from 0turn,
+    rgba(234, 88, 12, 0) 0deg,
+    rgba(253, 186, 116, 0.7) 150deg,
+    var(--color-primary) 290deg,
+    var(--color-primary-dark) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  animation: spinner-spin 0.7s linear infinite;
 }
 .spinner-spinning .spinner {
-  animation: spin 0.75s linear infinite;
+  animation: spinner-spin 0.7s linear infinite;
 }
 .spinner-sm {
   width: 16px;
   height: 16px;
-  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--color-primary-soft) 100%);
-  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.08);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
 }
-@keyframes spin {
+.spinner-lg {
+  width: 46px;
+  height: 46px;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5.5px));
+}
+/* Soft pulsing halo behind the big loader so the page-level indicator stands out. */
+.loader-orb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+}
+.loader-orb::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(234, 88, 12, 0.22), rgba(234, 88, 12, 0) 70%);
+  animation: loader-pulse 1.5s ease-in-out infinite;
+}
+@keyframes spinner-spin {
   to {
-    transform: rotate(360deg) scale(1.05);
+    transform: rotate(360deg);
+  }
+}
+@keyframes loader-pulse {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
   }
 }
 .center-screen {

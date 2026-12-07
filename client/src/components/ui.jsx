@@ -13,9 +13,11 @@ export function Spinner({ label = 'Loading…', small = false }) {
 /** Full-area loading block used inside pages and tables. */
 export function LoadingBlock({ label = 'Loading data from the server…' }) {
   return (
-    <div className="empty-state">
-      <span className="spinner" aria-hidden="true" />
-      <p className="mt-3 text-sm">{label}</p>
+    <div className="empty-state" role="status" aria-live="polite">
+      <span className="loader-orb">
+        <span className="spinner spinner-lg" aria-hidden="true" />
+      </span>
+      <p className="mt-4 text-sm font-medium">{label}</p>
     </div>
   );
 }
