@@ -17,6 +17,8 @@ export default defineConfig({
     proxy: {
       '/api': { target: proxyTarget, changeOrigin: true, secure: false },
       '/uploads': { target: proxyTarget, changeOrigin: true, secure: false },
+      // Socket.IO needs the websocket upgrade through the dev proxy.
+      '/socket.io': { target: proxyTarget, changeOrigin: true, secure: false, ws: true },
     },
   },
 });

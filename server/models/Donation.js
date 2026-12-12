@@ -50,6 +50,12 @@ const donationSchema = new mongoose.Schema(
     },
 
     pickupAddress: { type: String, required: [true, 'Pickup address is required'], trim: true, maxlength: 300 },
+    // GeoJSON Point [longitude, latitude] captured by the donor's browser.
+    // Optional so older listings and API clients keep working.
+    pickupLocation: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number] },
+    },
     city: { type: String, required: [true, 'City is required'], trim: true, maxlength: 80 },
     locationDescription: { type: String, trim: true, maxlength: 300, default: '' },
     storageInformation: { type: String, trim: true, maxlength: 500, default: '' },
@@ -106,6 +112,7 @@ donationSchema.index({ status: 1, safeConsumptionDeadline: 1 });
 donationSchema.index({ city: 1, category: 1 });
 donationSchema.index({ donorId: 1, createdAt: -1 });
 donationSchema.index({ foodName: 'text', description: 'text', city: 'text' });
+donationSchema.index({ pickupLocation: '2dsphere' });
 
 module.exports = mongoose.model('Donation', donationSchema);
 module.exports.FOOD_CATEGORIES = FOOD_CATEGORIES;

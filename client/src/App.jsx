@@ -31,6 +31,9 @@ import NgoHistory from './pages/ngo/NgoHistory';
 
 /* Volunteer pages */
 import VolunteerDashboard from './pages/volunteer/VolunteerDashboard';
+import VolunteerLive from './pages/volunteer/VolunteerLive';
+import VolunteerProfile from './pages/volunteer/VolunteerProfile';
+import VolunteerAssignments from './pages/volunteer/VolunteerAssignments';
 import VolunteerTasks from './pages/volunteer/VolunteerTasks';
 import VolunteerMyTasks from './pages/volunteer/VolunteerMyTasks';
 
@@ -47,6 +50,7 @@ import AdminDistributions from './pages/admin/AdminDistributions';
 import AdminReports from './pages/admin/AdminReports';
 import AdminNotifications from './pages/admin/AdminNotifications';
 import AdminSettings from './pages/admin/AdminSettings';
+import AdminDispatch from './pages/admin/AdminDispatch';
 
 import { HandHeart, Handshake, Bike, ShieldCheck } from 'lucide-react';
 
@@ -66,9 +70,12 @@ const ngoLinks = [
 ];
 
 const volunteerLinks = [
-  { to: '/volunteer', label: 'Dashboard', icon: Bike, end: true },
+  { to: '/volunteer', label: 'Live Dashboard', icon: Bike, end: true },
+  { to: '/volunteer/overview', label: 'Overview', icon: Handshake },
+  { to: '/volunteer/assignments', label: 'Delivery History', icon: ShieldCheck },
   { to: '/volunteer/tasks', label: 'Available Tasks', icon: Handshake },
   { to: '/volunteer/my-tasks', label: 'My Assignments', icon: ShieldCheck },
+  { to: '/volunteer/profile', label: 'My Profile', icon: ShieldCheck },
 ];
 
 
@@ -152,7 +159,10 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<VolunteerDashboard />} />
+        <Route index element={<VolunteerLive />} />
+        <Route path="overview" element={<VolunteerDashboard />} />
+        <Route path="assignments" element={<VolunteerAssignments />} />
+        <Route path="profile" element={<VolunteerProfile />} />
         <Route path="tasks" element={<VolunteerTasks />} />
         <Route path="my-tasks" element={<VolunteerMyTasks />} />
       </Route>
@@ -167,6 +177,7 @@ export default function App() {
         }
       >
         <Route index element={<AdminDashboard />} />
+        <Route path="dispatch" element={<AdminDispatch />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="donors" element={<AdminDonors />} />
         <Route path="ngos" element={<AdminNgos />} />

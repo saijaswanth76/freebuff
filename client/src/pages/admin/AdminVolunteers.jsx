@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bike, Eye, ShieldOff, UserCheck, X } from 'lucide-react';
+import { Bike, Eye, ShieldCheck, ShieldOff, UserCheck, X } from 'lucide-react';
 import Pagination from '../../components/Pagination';
 import DataTable from '../../components/admin/DataTable';
 import SearchFilter from '../../components/admin/SearchFilter';
@@ -22,6 +22,9 @@ export default function AdminVolunteers() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [verifyTarget, setVerifyTarget] = useState(null);
+  const [verifyForm, setVerifyForm] = useState({ status: 'VERIFIED', note: '' });
+  const [verifyBusy, setVerifyBusy] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => setFilters((f) => ({ ...f, search, page: 1 })), 400);
@@ -81,6 +84,21 @@ export default function AdminVolunteers() {
     }
   };
 
+  const submitVerify = async () => {
+    if (!verifyTarget) return;
+    setVerifyBusy(true);
+    try {
+      await adminApi.verifyVolunteer(verifyTarget._id, verifyForm.status, verifyForm.note);
+      toast.success(`Volunteer ${verifyForm.status.toLowerCase()}.`);
+      setVerifyTarget(null);
+      load();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not update verification.'));
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
   const columns = [
     {
       key: 'volunteer',
@@ -96,6 +114,20 @@ export default function AdminVolunteers() {
     { key: 'city', header: 'City', render: (v) => <span className="text-sm">{v.city}</span> },
     { key: 'assignedTasks', header: 'Assigned tasks', render: (v) => <span className="text-sm font-semibold">{v.assignedTasks}</span> },
     { key: 'completedTasks', header: 'Completed tasks', render: (v) => <span className="text-sm font-semibold text-emerald-700">{v.completedTasks}</span> },
+    {
+      key: 'dispatch',
+      header: 'Dispatch',
+      render: (v) => (
+        <div className="text-xs">
+          <span className={`badge ${v.dispatch?.identityStatus === 'VERIFIED' ? 'badge-success' : v.dispatch?.identityStatus === 'PENDING' ? 'badge-warning' : 'badge-neutral'}`}>
+            {v.dispatch?.identityStatus || 'UNVERIFIED'}
+          </span>
+          <p className="m-0 mt-1 text-slate-500">
+            {v.dispatch?.isOnline ? `${v.dispatch.availability} · online` : 'offline'} · ★ {Number(v.dispatch?.ratingAverage || 0).toFixed(1)}
+          </p>
+        </div>
+      ),
+    },
     { key: 'createdAt', header: 'Joined', render: (v) => <span className="text-sm text-slate-500">{formatDate(v.createdAt)}</span> },
     {
       key: 'status',
@@ -108,6 +140,16 @@ export default function AdminVolunteers() {
       render: (v) => (
         <div className="flex flex-wrap gap-1.5">
           <button type="button" className="btn btn-xs btn-outline" onClick={() => openDetail(v)}><Eye size={13} /> View</button>
+          <button
+            type="button"
+            className="btn btn-xs btn-outline-primary"
+            onClick={() => {
+              setVerifyTarget(v);
+              setVerifyForm({ status: 'VERIFIED', note: '' });
+            }}
+          >
+            <ShieldCheck size={13} /> {v.dispatch?.identityStatus === 'VERIFIED' ? 'Review ID' : 'Verify'}
+          </button>
           <button
             type="button"
             className={`btn btn-xs ${v.isActive ? 'btn-danger' : 'btn-primary'}`}
@@ -178,6 +220,10 @@ export default function AdminVolunteers() {
                     {detail.volunteer.isActive ? 'ACTIVE' : 'SUSPENDED'}
                   </span>
                 </p>
+                <p className="text-xs text-slate-500 mt-1 mb-0">
+                  Dispatch: {detail.volunteer.dispatch?.identityStatus || 'UNVERIFIED'} ·{' '}
+                  {detail.volunteer.dispatch?.isOnline ? 'online' : 'offline'} · {detail.volunteer.dispatch?.completedDeliveries || 0} completed
+                </p>
 
                 <h4 className="text-sm font-bold text-slate-800 mt-5 mb-2">Pickup tasks</h4>
                 {detail.tasks?.length ? (
@@ -201,6 +247,44 @@ export default function AdminVolunteers() {
                 )}
               </>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {verifyTarget ? (
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true" aria-label="Review volunteer verification">
+          <div className="modal-card" style={{ maxWidth: 460 }}>
+            <h3 className="text-lg font-bold text-slate-900 m-0">Review identity verification</h3>
+            <p className="text-sm text-slate-500 mt-1">{verifyTarget.name} · {verifyTarget.phone}</p>
+            <p className="text-xs text-slate-500 m-0">
+              {verifyTarget.dispatch?.identityStatus === 'PENDING'
+                ? 'This volunteer submitted identity details and is waiting for a decision.'
+                : 'Changing the decision immediately affects whether this volunteer can go online.'}
+            </p>
+            <div className="space-y-3 mt-4">
+              <div>
+                <label className="field-label" htmlFor="adminVerifyStatus">Decision</label>
+                <select id="adminVerifyStatus" className="select" value={verifyForm.status} onChange={(e) => setVerifyForm((f) => ({ ...f, status: e.target.value }))}>
+                  <option value="VERIFIED">Verify identity and phone</option>
+                  <option value="REJECTED">Reject verification</option>
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="adminVerifyNote">Note (required for rejection)</label>
+                <textarea id="adminVerifyNote" className="textarea" value={verifyForm.note} onChange={(e) => setVerifyForm((f) => ({ ...f, note: e.target.value }))} maxLength={500} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <button type="button" className="btn btn-outline" onClick={() => setVerifyTarget(null)} disabled={verifyBusy}>Cancel</button>
+              <button
+                type="button"
+                className={`btn ${verifyForm.status === 'VERIFIED' ? 'btn-primary' : 'btn-danger'}`}
+                onClick={submitVerify}
+                disabled={verifyBusy || (verifyForm.status === 'REJECTED' && !verifyForm.note.trim())}
+              >
+                {verifyBusy ? 'Saving…' : 'Save decision'}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

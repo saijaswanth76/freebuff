@@ -1,8 +1,9 @@
 import { NavLink, Link } from 'react-router-dom';
-import { Leaf, LogOut, LayoutDashboard, Users, HandHeart, Handshake, Bike, Salad, ShieldCheck, Truck, PackageCheck, BarChart3, Bell, Settings } from 'lucide-react';
+import { Leaf, LogOut, LayoutDashboard, Users, HandHeart, Handshake, Bike, Salad, ShieldCheck, Truck, PackageCheck, BarChart3, Bell, Settings, Radio } from 'lucide-react';
 
 export const ADMIN_NAV = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/dispatch', label: 'Live Dispatch', icon: Radio },
   { to: '/admin/users', label: 'User Management', icon: Users },
   { to: '/admin/donors', label: 'Donor Management', icon: HandHeart },
   { to: '/admin/ngos', label: 'NGO Management', icon: Handshake },
@@ -31,22 +32,22 @@ export default function AdminSidebar({ onNavigate = () => {}, onLogout, classNam
       </Link>
 
       <p className="admin-section-label">Overview</p>
-      {ADMIN_NAV.slice(0, 1).map((item) => (
+      {ADMIN_NAV.slice(0, 2).map((item) => (
         <NavItem key={item.to} item={item} onNavigate={onNavigate} />
       ))}
 
       <p className="admin-section-label">People</p>
-      {ADMIN_NAV.slice(1, 5).map((item) => (
+      {ADMIN_NAV.slice(2, 6).map((item) => (
         <NavItem key={item.to} item={item} onNavigate={onNavigate} />
       ))}
 
       <p className="admin-section-label">Operations</p>
-      {ADMIN_NAV.slice(5, 9).map((item) => (
+      {ADMIN_NAV.slice(6, 11).map((item) => (
         <NavItem key={item.to} item={item} onNavigate={onNavigate} />
       ))}
 
       <p className="admin-section-label">System</p>
-      {ADMIN_NAV.slice(9).map((item) => (
+      {ADMIN_NAV.slice(11).map((item) => (
         <NavItem key={item.to} item={item} onNavigate={onNavigate} />
       ))}
 

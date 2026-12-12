@@ -106,6 +106,11 @@ const acceptTask = asyncHandler(async (req, res) => {
   if (pickup.volunteerId && !isAssignedToMe(pickup, req.user)) {
     throw ApiError.conflict('This task has already been assigned to another volunteer');
   }
+  if (pickup.assignmentId) {
+    throw ApiError.conflict(
+      'This delivery uses automatic dispatch. Use the live dashboard to accept the 20-second offer before it expires.'
+    );
+  }
 
   // Concurrency-safe: only one volunteer can move OPEN -> ASSIGNED.
   const claimed = await Pickup.findOneAndUpdate(
@@ -172,6 +177,19 @@ const collectTask = asyncHandler(async (req, res) => {
     note: 'Food collected by the volunteer',
   });
 
+  if (pickup.assignmentId) {
+    const Assignment = require('../models/Assignment');
+    await Assignment.updateOne(
+      { _id: pickup.assignmentId, volunteerId: req.user._id },
+      {
+        $set: { status: 'picked_up', pickedUpAt: new Date() },
+        $push: {
+          timeline: { status: 'picked_up', at: new Date(), by: req.user._id, byRole: 'VOLUNTEER', note: 'Food collected (classic task view)' },
+        },
+      }
+    ).catch(() => {});
+  }
+
   await notify({
     recipientId: donation.acceptedByNgoId,
     title: 'Food collected',
@@ -218,6 +236,24 @@ const deliverTask = asyncHandler(async (req, res) => {
     user: req.user,
     note: 'Food delivered to the NGO / distribution point',
   });
+
+  if (pickup.assignmentId) {
+    const Assignment = require('../models/Assignment');
+    const VolunteerProfile = require('../models/VolunteerProfile');
+    await Assignment.updateOne(
+      { _id: pickup.assignmentId, volunteerId: req.user._id },
+      {
+        $set: { status: 'delivered', deliveredAt: new Date(), isActive: false },
+        $push: {
+          timeline: { status: 'delivered', at: new Date(), by: req.user._id, byRole: 'VOLUNTEER', note: 'Delivery confirmed (classic task view)' },
+        },
+      }
+    ).catch(() => {});
+    await VolunteerProfile.updateOne(
+      { userId: req.user._id },
+      { $set: { availability: 'AVAILABLE', activeAssignmentId: null }, $inc: { completedDeliveries: 1 } }
+    ).catch(() => {});
+  }
 
   await notify({
     recipientId: donation.acceptedByNgoId,

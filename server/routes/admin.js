@@ -36,6 +36,7 @@ const {
   updateProfile,
   changePassword,
 } = require('../controllers/adminController');
+const dispatchController = require('../controllers/assignmentController');
 
 // The whole router is restricted to ADMIN accounts. The role comes from the
 // fresh user record loaded by `protect`, never from the request body.
@@ -52,6 +53,35 @@ const sensitiveLimiter = rateLimit({
 
 /* Dashboard */
 router.get('/dashboard', dashboard);
+
+/* Live dispatch */
+router.get('/dispatch/overview', dispatchController.adminOverview);
+router.get('/dispatch/process-expired', dispatchController.adminCancelStale);
+router.get('/assignments', dispatchController.adminListAssignments);
+router.get('/assignments/:id', dispatchController.adminGetAssignment);
+router.post(
+  '/assignments/:id/assign',
+  [body('volunteerId').isMongoId().withMessage('A valid volunteer is required')],
+  validate,
+  dispatchController.adminAssign
+);
+router.post(
+  '/assignments/:id/reassign',
+  [body('volunteerId').isMongoId().withMessage('A valid volunteer is required')],
+  validate,
+  dispatchController.adminReassign
+);
+router.post('/assignments/:id/cancel', dispatchController.adminCancel);
+router.patch(
+  '/volunteers/:id/verify',
+  [
+    body('status').isIn(['VERIFIED', 'REJECTED']).withMessage('status must be VERIFIED or REJECTED'),
+    body('note').optional({ nullable: true }).trim().isLength({ max: 500 }),
+  ],
+  validate,
+  dispatchController.adminVerifyVolunteer
+);
+router.get('/volunteers/:id/dispatch', dispatchController.adminVolunteerDispatch);
 
 /* Users */
 router.get('/users', listUsers);

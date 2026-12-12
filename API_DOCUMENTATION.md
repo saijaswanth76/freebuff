@@ -46,6 +46,9 @@ HTTP status codes: `200` OK · `201` Created · `400` validation/invalid transit
 **backend** (`protect` + `authorize` middleware). Public registration accepts only
 `DONOR`, `NGO` and `VOLUNTEER`; administrator accounts come from `npm run create-admin`.
 
+A restaurant is a `DONOR` account with `donorCategory: "Restaurant"`. The dispatch module
+reuses that account instead of adding a fifth role with duplicate donor permissions.
+
 ### Reference data
 
 `GET /api/meta` returns all enums used by the forms/filters:
@@ -67,6 +70,9 @@ AVAILABLE → ACCEPTED → PICKUP_ASSIGNED → COLLECTED → DISTRIBUTED → COM
 ```
 
 Pickup status: `OPEN → ASSIGNED → COLLECTED → DELIVERED → CONFIRMED` (or `CANCELLED`).
+
+Assignment status: `pending · searching · offered · assigned · accepted · arriving_at_pickup ·
+picked_up · on_the_way · delivered · rejected · cancelled · expired`.
 
 Rules enforced server-side:
 - Only `AVAILABLE` donations **whose safe-consumption deadline has not passed** are eligible for acceptance.
@@ -144,10 +150,13 @@ Public list responses **never expose** donor identity/contact details.
 | GET | `/dashboard` | NGO counters + recent activity |
 | GET | `/donations` | Browse **available** donations (same filter params as `/api/donations`) |
 | GET | `/accepted-donations` | Donations accepted by this NGO |
-| POST | `/donations/:id/accept` | Accept an available, non-expired donation (`409` if taken) |
-| POST | `/donations/:id/request-volunteer` | Create/find the pickup task and optionally assign a specific volunteer |
+| POST | `/donations/:id/accept` | Accept an available, non-expired donation (`409` if taken); starts automatic dispatch when coordinates exist |
+| POST | `/donations/:id/request-volunteer` | Create/find the pickup task and optionally assign a specific volunteer; starts the 3→5→10 km search when no volunteer is chosen |
 | PATCH | `/donations/:id/release-volunteer` | Release the assigned volunteer (task back to OPEN) |
 | PATCH | `/donations/:id/confirm-distribution` | Confirm distribution — donation becomes `COMPLETED` |
+| GET | `/assignments` | This NGO's dispatch assignments (filters: `status`, `page`, `limit`) |
+| POST | `/donations/:id/dispatch` | Explicitly start automatic dispatch (body: optional `notes`) |
+| PATCH | `/location` | Save the NGO base location (body: `latitude`, `longitude`, optional `address`) |
 
 `request-volunteer` body (all optional): `volunteerId` (Mongo id),
 `scheduledPickupTime` (ISO), `notes` (≤1000).
@@ -167,7 +176,29 @@ Public list responses **never expose** donor identity/contact details.
 | PATCH | `/tasks/:id/collect` | Confirm collection (`notes` ≤1000) → donation `COLLECTED` |
 | PATCH | `/tasks/:id/deliver` | Confirm delivery (`deliveryNotes` ≤1000) → donation `DISTRIBUTED` |
 
-Volunteers cannot read or modify tasks assigned to another volunteer (`403`).
+### Live dispatch endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/profile` | Dispatch profile, verification, availability, GPS, ratings, stats |
+| PATCH | `/profile` | Update name, phone, address, city, vehicle and base coordinates |
+| POST | `/verification` | Submit identity last-4 + document type → `PENDING` admin review |
+| PATCH | `/availability` | Body `{ isOnline: true\|false }`; requires verification and a saved location |
+| POST | `/location` | Body `{ latitude, longitude, accuracy?, speed?, heading? }` (3 s server throttle, 60/min limit) |
+| GET | `/offers` | Pending, unexpired delivery offers for this volunteer |
+| POST | `/offers/:id/accept` | Atomic accept; exactly one volunteer wins a race |
+| POST | `/offers/:id/reject` | Decline; the job moves to the next candidate |
+| GET | `/assignments` | Delivery history (filters: `status`, `page`, `limit`) + counts by status |
+| GET | `/assignments/current` | Active assignment + dispatch profile |
+| GET | `/assignments/:id` | One assignment + GPS history (owner only) |
+| PATCH | `/assignments/:id/status` | Body `{ status: arriving_at_pickup\|picked_up\|on_the_way\|delivered, note? }` |
+
+Volunteers cannot read or modify tasks/assignments assigned to another volunteer (`403`).
+A classic task that belongs to an automatic assignment rejects `/tasks/:id/accept` with `409` so a
+volunteer cannot bypass the 20-second offer.
+
+Dispatch requests are validated on the server: verification, online state, availability, an
+unexpired offer, ownership of the assignment and the allowed status transition are all re-checked.
 
 ---
 
@@ -191,6 +222,15 @@ Volunteers cannot read or modify tasks assigned to another volunteer (`403`).
 | GET | `/volunteers` | Volunteers with assigned/completed task counts |
 | GET | `/volunteers/:id` | Volunteer profile and pickup tasks |
 | PATCH | `/volunteers/:id/status` | Body `{ status: "ACTIVE"\|"SUSPENDED" }` |
+| PATCH | `/volunteers/:id/verify` | Body `{ status: "VERIFIED"\|"REJECTED", note? }` — volunteer identity/phone review |
+| GET | `/volunteers/:id/dispatch` | Profile, assignment history, GPS trail and live offers for one volunteer |
+| GET | `/dispatch/overview` | Live KPIs, live volunteer locations, offers, verification queue, recent assignments |
+| GET | `/dispatch/process-expired` | Run the expired-offer sweeper immediately (safety/recovery) |
+| GET | `/assignments` | All assignments (filters: `status`, `volunteerId`, `donationId`, `active`, `search`) |
+| GET | `/assignments/:id` | Assignment, offers, GPS trail and pickup record |
+| POST | `/assignments/:id/assign` | Body `{ volunteerId, reason? }` — manual assignment |
+| POST | `/assignments/:id/reassign` | Body `{ volunteerId, reason? }` — allowed before pickup |
+| POST | `/assignments/:id/cancel` | Body `{ reason? }` — cancel and free the volunteer |
 | GET | `/donations` | All donations (status, verification, category, city, date, search filters) |
 | GET | `/donations/:id` | Donation, status history and active pickup |
 | PATCH | `/donations/:id/verify` | Body `{ note? }` — mark the listing VERIFIED and notify the donor |
@@ -217,6 +257,8 @@ Volunteers cannot read or modify tasks assigned to another volunteer (`403`).
 | PATCH | `/notifications/:id/read` | Logged in | Mark one as read |
 | PATCH | `/notifications/read-all` | Logged in | Mark all as read |
 | DELETE | `/notifications/:id` | Logged in | Delete one of your own notifications |
+| POST | `/notifications/device-token` | Logged in | Register an FCM token: `{ token, platform: "android"\|"ios"\|"web" }` |
+| DELETE | `/notifications/device-token` | Logged in | Remove a token: `{ token }` |
 
 Notifications are created automatically when a donation is accepted, a volunteer is
 assigned/collected/delivered, distribution is confirmed, an NGO is verified, etc.
@@ -258,3 +300,60 @@ curl -s -b ngo-cookies.txt -X POST http://localhost:5000/api/ngo/donations/<ID>/
 
 Rate limits: auth routes are limited (per 15 min); a global API limit defaults to
 600 requests/15 min (`API_RATE_LIMIT`).
+
+---
+
+## 11. Realtime (Socket.IO)
+
+The Express server and Socket.IO share one HTTP port. The client connects with:
+
+```js
+io('https://your-render-api.example.com', {
+  path: '/socket.io',
+  auth: { token: '<JWT>' },
+  withCredentials: true,
+});
+```
+
+The server verifies the same JWT as the REST API (`handshake.auth.token`,
+`Authorization: Bearer`, or the httpOnly cookie). The client **cannot choose rooms**;
+the server joins it to `user:<id>`, `role:ADMIN`, `role:NGO` or `role:VOLUNTEER` from the
+verified user record. Invalid or inactive accounts are rejected during the handshake.
+
+| Direction | Event | Payload / meaning |
+|-----------|-------|-------------------|
+| server → client | `realtime:ready` | `{ userId, role, serverTime }` after authentication |
+| server → volunteer | `assignment:offer` | Offer id, expiry, distance, ETA, pickup, dropoff, donation and NGO summary (no donor phone) |
+| server → volunteer | `assignment:offer-expired` | The 20-second offer ended |
+| server → volunteer | `assignment:accepted` | Accepted assignment and route |
+| server → volunteer | `assignment:assigned` | Administrator assigned/reassigned this delivery |
+| server → watchers | `assignment:updated` | Delivery status changed |
+| server → watchers | `assignment:cancelled` | Assignment cancelled with a reason |
+| server → admins | `dispatch:searching`, `assignment:offered`, `dispatch:updated`, `assignment:expired` | Live dispatch monitoring |
+| server → admins | `volunteer:location` | `{ volunteerId, lat, lng, accuracy, speed, heading, at, assignmentId }` |
+| server → NGO/donor | `volunteer:location` | Only while that volunteer has an active assignment for them |
+| server → user | `notification:new` | The stored notification document |
+
+Location privacy: only the volunteer can write their own location. Admins see all live
+locations. An NGO or donor receives a volunteer's live point only through the active
+assignment's room; the REST API never returns another user's latest GPS point.
+
+### Dispatch curl example
+
+```bash
+# 1) Volunteer saves a location and goes online
+curl -s -b volunteer-cookies.txt -H "Content-Type: application/json" \
+  -d '{"latitude":18.5236,"longitude":73.8478,"force":true}' \
+  http://localhost:5000/api/volunteer/location
+curl -s -b volunteer-cookies.txt -H "Content-Type: application/json" \
+  -d '{"isOnline":true}' http://localhost:5000/api/volunteer/availability
+
+# 2) NGO accepts a donation with pickup coordinates (dispatch starts automatically)
+curl -s -b ngo-cookies.txt -X POST \
+  http://localhost:5000/api/ngo/donations/<DONATION_ID>/accept
+
+# 3) Volunteer lists and accepts the offer
+curl -s -b volunteer-cookies.txt http://localhost:5000/api/volunteer/offers
+curl -s -b volunteer-cookies.txt -X POST \
+  http://localhost:5000/api/volunteer/offers/<OFFER_ID>/accept
+```

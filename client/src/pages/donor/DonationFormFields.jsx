@@ -2,7 +2,7 @@
  * Shared field definitions + renderer for the donation form.
  * Used by both AddDonation and EditDonation so the two stay in sync.
  */
-import { Info } from 'lucide-react';
+import { Info, LocateFixed } from 'lucide-react';
 
 export const EMPTY_DONATION = {
   foodName: '',
@@ -16,6 +16,8 @@ export const EMPTY_DONATION = {
   safeConsumptionDeadline: '',
   pickupAddress: '',
   city: '',
+  latitude: '',
+  longitude: '',
   locationDescription: '',
   storageInformation: '',
   contactName: '',
@@ -58,6 +60,20 @@ export function FoodSafetyNotice() {
 export function DonationFields({ form, update, errors = {}, meta }) {
   const field = (name) => ({ id: name, name, value: form[name] ?? '', onChange: update });
   const err = (name) => (errors[name] ? <p className="field-error">{errors[name]}</p> : null);
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        update({ target: { name: 'latitude', value: position.coords.latitude.toFixed(6) } });
+        update({ target: { name: 'longitude', value: position.coords.longitude.toFixed(6) } });
+      },
+      () => {
+        // The address fields still work when permission is denied.
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
 
   return (
     <>
@@ -139,6 +155,27 @@ export function DonationFields({ form, update, errors = {}, meta }) {
           <label className="field-label" htmlFor="city">City *</label>
           <input id="city" className={`input ${errors.city ? 'input-error' : ''}`} {...field('city')} placeholder="e.g. Pune" />
           {err('city')}
+        </div>
+      </div>
+      <div className="card p-3 mt-4 bg-slate-50" style={{ boxShadow: 'none' }}>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <p className="text-sm font-semibold text-slate-800 m-0">Pickup coordinates (for automatic volunteer dispatch)</p>
+            <p className="text-xs text-slate-500 m-0">Share the exact pickup point so nearby volunteers can be found.</p>
+          </div>
+          <button type="button" className="btn btn-sm btn-outline" onClick={useCurrentLocation}>
+            <LocateFixed size={14} /> Use my location
+          </button>
+        </div>
+        <div className="form-row form-row-2 mt-3">
+          <div>
+            <label className="field-label" htmlFor="latitude">Latitude (optional)</label>
+            <input id="latitude" name="latitude" type="number" step="any" className="input" value={form.latitude ?? ''} onChange={update} placeholder="18.5204" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="longitude">Longitude (optional)</label>
+            <input id="longitude" name="longitude" type="number" step="any" className="input" value={form.longitude ?? ''} onChange={update} placeholder="73.8567" />
+          </div>
         </div>
       </div>
       <div className="mt-4">

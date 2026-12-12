@@ -66,6 +66,8 @@ export default function EditDonation() {
         safeConsumptionDeadline: toDateTimeLocal(d.safeConsumptionDeadline),
         pickupAddress: d.pickupAddress || '',
         city: d.city || '',
+        latitude: d.pickupLocation?.coordinates?.[1] ?? '',
+        longitude: d.pickupLocation?.coordinates?.[0] ?? '',
         locationDescription: d.locationDescription || '',
         storageInformation: d.storageInformation || '',
         contactName: d.contactName || '',

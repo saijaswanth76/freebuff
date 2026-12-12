@@ -30,6 +30,9 @@ export const adminApi = {
   volunteers: (params) => api.get('/api/admin/volunteers', q(params)).then((r) => r.data),
   volunteer: (id) => api.get(`/api/admin/volunteers/${id}`).then((r) => r.data),
   setVolunteerStatus: (id, status) => api.patch(`/api/admin/volunteers/${id}/status`, body({ status })).then((r) => r.data),
+  verifyVolunteer: (id, status, note = '') =>
+    api.patch(`/api/admin/volunteers/${id}/verify`, body({ status, note })).then((r) => r.data),
+  volunteerDispatch: (id) => api.get(`/api/admin/volunteers/${id}/dispatch`).then((r) => r.data),
 
   /* Donations */
   donations: (params) => api.get('/api/admin/donations', q(params)).then((r) => r.data),

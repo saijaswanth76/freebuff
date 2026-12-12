@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { body } = require('express-validator');
 const validate = require('../middleware/validate');
 const { protect, authorize, requireActiveNgo } = require('../middleware/auth');
+const dispatchController = require('../controllers/assignmentController');
 const {
   browseDonations,
   acceptDonation,
@@ -15,6 +16,17 @@ const {
 router.use(protect, authorize('NGO'));
 
 router.get('/dashboard', dashboard);
+router.get('/assignments', dispatchController.ngoAssignments);
+router.patch(
+  '/location',
+  [
+    body('latitude').isFloat({ min: -90, max: 90 }).withMessage('Valid latitude is required'),
+    body('longitude').isFloat({ min: -180, max: 180 }).withMessage('Valid longitude is required'),
+  ],
+  validate,
+  dispatchController.ngoSetLocation
+);
+router.post('/donations/:id/dispatch', requireActiveNgo, dispatchController.ngoStartDispatch);
 router.get('/donations', browseDonations);
 router.get('/accepted-donations', acceptedDonations);
 

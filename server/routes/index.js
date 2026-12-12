@@ -1,7 +1,14 @@
 const router = require('express').Router();
 const { publicStats } = require('../controllers/statsController');
 const { protect } = require('../middleware/auth');
-const { listNotifications, markRead, markAllRead, deleteNotification } = require('../controllers/notificationController');
+const {
+  listNotifications,
+  markRead,
+  markAllRead,
+  deleteNotification,
+  registerDeviceToken,
+  removeDeviceToken,
+} = require('../controllers/notificationController');
 const { FOOD_CATEGORIES, UNITS, CLASSIFICATIONS } = require('../models/Donation');
 const { DONOR_CATEGORIES } = require('../models/User');
 const { DONATION_STATUS, PICKUP_STATUS } = require('../utils/statusFlow');
@@ -38,6 +45,8 @@ router.get('/health', (req, res) => {
 });
 
 router.get('/notifications', protect, listNotifications);
+router.post('/notifications/device-token', protect, registerDeviceToken);
+router.delete('/notifications/device-token', protect, removeDeviceToken);
 router.patch('/notifications/read-all', protect, markAllRead);
 router.patch('/notifications/:id/read', protect, markRead);
 router.delete('/notifications/:id', protect, deleteNotification);

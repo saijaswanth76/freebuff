@@ -28,6 +28,8 @@ const donationRules = [
   body('contactPhone')
     .matches(/^[0-9+\-\s()]{7,15}$/)
     .withMessage('Please provide a valid contact phone number'),
+  body('latitude').optional({ nullable: true, checkFalsy: true }).isFloat({ min: -90, max: 90 }),
+  body('longitude').optional({ nullable: true, checkFalsy: true }).isFloat({ min: -180, max: 180 }),
   body('locationDescription').optional({ nullable: true }).trim().isLength({ max: 300 }),
   body('storageInformation').optional({ nullable: true }).trim().isLength({ max: 500 }),
   body('additionalNotes').optional({ nullable: true }).trim().isLength({ max: 1000 }),

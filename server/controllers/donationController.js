@@ -10,6 +10,8 @@ const { DONATION_STATUS, isExpired, isDonationTransitionAllowed } = require('../
 const DonationHistory = require('../models/DonationHistory');
 const { transitionDonation, getHistory } = require('../services/donationStatusService');
 const { notify, notifyAdmins } = require('../services/notificationService');
+const { toGeoPoint } = require('../services/geoService');
+const dispatch = require('../services/dispatchService');
 
 /* ------------------------------------------------------------------ */
 /* Field visibility helpers                                            */
@@ -172,6 +174,7 @@ const createDonation = asyncHandler(async (req, res) => {
     availableFrom,
     safeConsumptionDeadline,
     pickupAddress: body.pickupAddress,
+    pickupLocation: toGeoPoint({ lat: body.latitude, lng: body.longitude }),
     city: body.city,
     locationDescription: body.locationDescription || '',
     storageInformation: body.storageInformation || '',
@@ -292,6 +295,8 @@ const updateDonation = asyncHandler(async (req, res) => {
   if (availableFrom) donation.availableFrom = availableFrom;
   if (safeConsumptionDeadline) donation.safeConsumptionDeadline = safeConsumptionDeadline;
   if (req.file) donation.imageUrl = `/uploads/${req.file.filename}`;
+  const updatedPoint = toGeoPoint({ lat: body.latitude, lng: body.longitude });
+  if (updatedPoint) donation.pickupLocation = updatedPoint;
 
   await donation.save();
   return ok(res, { donation }, 'Donation updated successfully');
@@ -350,6 +355,13 @@ const cancelDonation = asyncHandler(async (req, res) => {
       relatedDonationId: donation._id,
     });
   }
+
+  await dispatch.cancelAssignmentsForDonation(
+    donation._id,
+    req.body?.reason ? `Donation cancelled: ${req.body.reason}` : 'Donation cancelled by the donor',
+    req.user,
+    'DONOR'
+  );
 
   return ok(res, { donation: updated }, 'Donation cancelled');
 });

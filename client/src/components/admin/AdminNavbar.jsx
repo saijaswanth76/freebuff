@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { adminApi } from '../../services/adminApi';
 import { getApiErrorMessage } from '../../services/api';
+import { useRealtimeEvent } from '../../services/socket';
 import { formatDateTime } from '../../utils/format';
 
 /** Top bar: global search, notification centre and profile dropdown. */
@@ -43,6 +44,13 @@ export default function AdminNavbar({ onToggleSidebar }) {
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
+
+  useRealtimeEvent('notification:new', (notification) => {
+    if (!notification) return;
+    setNotifications((prev) => [notification, ...prev].slice(0, 8));
+    setUnread((count) => count + 1);
+  });
+  useRealtimeEvent('dispatch:updated', () => loadNotifications());
 
   const submitSearch = (e) => {
     e.preventDefault();

@@ -9,6 +9,7 @@ const { buildDonationQuery } = require('../utils/query');
 const { DONATION_STATUS, PICKUP_STATUS, isExpired, isDonationTransitionAllowed } = require('../utils/statusFlow');
 const { transitionDonation } = require('../services/donationStatusService');
 const { notify } = require('../services/notificationService');
+const dispatch = require('../services/dispatchService');
 
 const isMyDonation = (donation, ngo) =>
   String(donation.acceptedByNgoId || '') === String(ngo._id);
@@ -86,6 +87,15 @@ const acceptDonation = asyncHandler(async (req, res) => {
     type: 'SUCCESS',
     relatedDonationId: accepted._id,
   });
+
+  // Automatic volunteer dispatch starts as soon as both ends of the route are
+  // known (pickup from the donation, destination from the NGO base location).
+  // If coordinates are missing the donation keeps the address-only workflow.
+  try {
+    await dispatch.createDispatchForDonation({ donation: accepted, ngo: req.user });
+  } catch (err) {
+    console.warn('[dispatch] could not start automatically:', err.message);
+  }
 
   return ok(res, { donation: accepted }, 'Donation accepted successfully');
 });
@@ -202,7 +212,28 @@ const requestVolunteer = asyncHandler(async (req, res) => {
     return ok(res, { pickup, donation: updated }, 'Volunteer assigned successfully', 201);
   }
 
-  return ok(res, { pickup, donation }, 'Volunteer requested - waiting for a volunteer to accept', 201);
+  // No specific volunteer chosen: start the 3 -> 5 -> 10 km automatic search
+  // when coordinates exist. Older address-only records keep the OPEN task.
+  let assignment = null;
+  try {
+    assignment = await dispatch.startDispatchForPickup({
+      pickup,
+      donation,
+      ngo: req.user,
+      notes: notes || '',
+    });
+  } catch (err) {
+    console.warn('[dispatch] could not start:', err.message);
+  }
+
+  return ok(
+    res,
+    { pickup, donation, assignment },
+    assignment
+      ? 'Volunteer search started - nearby verified volunteers will be offered this pickup'
+      : 'Volunteer requested - waiting for a volunteer to accept',
+    201
+  );
 });
 
 /**
@@ -242,6 +273,13 @@ const releaseVolunteer = asyncHandler(async (req, res) => {
       relatedDonationId: donation._id,
     });
   }
+
+  await dispatch.cancelAssignmentsForDonation(
+    donation._id,
+    'Volunteer assignment withdrawn by the NGO',
+    req.user,
+    'NGO'
+  );
 
   return ok(res, { donation: updated }, 'Volunteer assignment withdrawn');
 });
@@ -366,6 +404,8 @@ const dashboard = asyncHandler(async (req, res) => {
       name: req.user.name,
       organizationName: req.user.organizationName,
       verificationStatus: req.user.verificationStatus,
+      address: req.user.address,
+      location: req.user.location || null,
     },
   });
 });

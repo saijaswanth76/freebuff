@@ -17,6 +17,10 @@ const Donation = require('../models/Donation');
 const Pickup = require('../models/Pickup');
 const DonationHistory = require('../models/DonationHistory');
 const Notification = require('../models/Notification');
+const VolunteerProfile = require('../models/VolunteerProfile');
+const Assignment = require('../models/Assignment');
+const AssignmentOffer = require('../models/AssignmentOffer');
+const VolunteerLocation = require('../models/VolunteerLocation');
 const { DONATION_STATUS, PICKUP_STATUS } = require('../utils/statusFlow');
 
 const HOUR = 60 * 60 * 1000;
@@ -40,9 +44,15 @@ async function main() {
     Pickup.deleteMany({}),
     DonationHistory.deleteMany({}),
     Notification.deleteMany({}),
+    VolunteerProfile.deleteMany({}),
+    VolunteerLocation.deleteMany({}),
+    AssignmentOffer.deleteMany({}),
+    Assignment.deleteMany({}),
   ]);
 
   const passwordHash = await bcrypt.hash('Demo@123', 10);
+  // Demo coordinates around Pune so automatic dispatch and the live map work.
+  const point = (lat, lng) => ({ type: 'Point', coordinates: [lng, lat] });
 
   /* ------------------------------ users ------------------------------- */
   const [admin, donorHome, donorRest, ngoA, ngoB, volA, volB] = await User.create([
@@ -88,6 +98,7 @@ async function main() {
       organizationDescription: 'Community kitchen distributing meals to underserved neighbourhoods.',
       city: 'Pune',
       address: 'Hope Bhavan, Shivajinagar',
+      location: point(18.5308, 73.8478),
       verificationStatus: 'VERIFIED',
     },
     {
@@ -100,6 +111,7 @@ async function main() {
       organizationDescription: 'Weekend food distribution drives across the city.',
       city: 'Pune',
       address: 'Care Centre, Kothrud',
+      location: point(18.5089, 73.8296),
       verificationStatus: 'VERIFIED',
     },
     {
@@ -110,6 +122,7 @@ async function main() {
       role: 'VOLUNTEER',
       city: 'Pune',
       address: 'Hostel Block C, College Campus',
+      location: point(18.5236, 73.8478),
       verificationStatus: 'NOT_REQUIRED',
     },
     {
@@ -120,6 +133,7 @@ async function main() {
       role: 'VOLUNTEER',
       city: 'Pune',
       address: '9 Lake View Road',
+      location: point(18.515, 73.86),
       verificationStatus: 'NOT_REQUIRED',
     },
   ]);
@@ -228,6 +242,57 @@ async function main() {
       acceptedByNgoId: ngoB._id,
       statusUpdatedAt: ago(2),
     }),
+  ]);
+
+  /* ------------------------ pickup coordinates ------------------------- */
+  // GeoJSON points on the listings make the live dispatch demo work.
+  await Promise.all([
+    Donation.updateOne({ _id: d1._id }, { $set: { pickupLocation: point(18.5204, 73.8567) } }),
+    Donation.updateOne({ _id: d2._id }, { $set: { pickupLocation: point(18.5314, 73.8446) } }),
+    Donation.updateOne({ _id: d3._id }, { $set: { pickupLocation: point(18.5314, 73.8446) } }),
+    Donation.updateOne({ _id: d4._id }, { $set: { pickupLocation: point(18.5204, 73.8567) } }),
+    Donation.updateOne({ _id: d5._id }, { $set: { pickupLocation: point(18.5204, 73.8567) } }),
+    Donation.updateOne({ _id: d6._id }, { $set: { pickupLocation: point(18.5314, 73.8446) } }),
+  ]);
+
+  /* ------------------------ volunteer dispatch ------------------------- */
+  await VolunteerProfile.create([
+    {
+      userId: volA._id,
+      identityStatus: 'VERIFIED',
+      phoneVerified: true,
+      documentType: 'Aadhaar',
+      documentLast4: '1234',
+      verifiedAt: ago(48),
+      isOnline: true,
+      availability: 'AVAILABLE',
+      currentLocation: point(18.5236, 73.8478),
+      locationUpdatedAt: ago(0.05),
+      locationAccuracyMeters: 12,
+      vehicleType: 'Scooter',
+      ratingAverage: 4.8,
+      ratingCount: 24,
+      completedDeliveries: 23,
+      totalDistanceKm: 112.4,
+    },
+    {
+      userId: volB._id,
+      identityStatus: 'VERIFIED',
+      phoneVerified: true,
+      documentType: 'Driving Licence',
+      documentLast4: '5678',
+      verifiedAt: ago(48),
+      isOnline: true,
+      availability: 'AVAILABLE',
+      currentLocation: point(18.515, 73.86),
+      locationUpdatedAt: ago(0.1),
+      locationAccuracyMeters: 20,
+      vehicleType: 'Bicycle',
+      ratingAverage: 4.6,
+      ratingCount: 11,
+      completedDeliveries: 10,
+      totalDistanceKm: 48.2,
+    },
   ]);
 
   /* --------------------------- pickup + history ------------------------ */

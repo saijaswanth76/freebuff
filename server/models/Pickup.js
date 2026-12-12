@@ -10,11 +10,21 @@ const pickupSchema = new mongoose.Schema(
       // indexed via the unique partial index on { donationId, isActive } below
     },
     ngoId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    // Linked dispatch record (Assignment model). Null for legacy/manual tasks.
+    assignmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Assignment', default: null, index: true },
     // null while the task is OPEN (waiting for any volunteer to accept it).
     volunteerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
 
     pickupAddress: { type: String, required: true, trim: true, maxlength: 300 },
     deliveryAddress: { type: String, required: true, trim: true, maxlength: 300 },
+    pickupLocation: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number] },
+    },
+    deliveryLocation: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number] },
+    },
 
     scheduledPickupTime: { type: Date, default: null },
     assignmentDate: { type: Date, default: Date.now },

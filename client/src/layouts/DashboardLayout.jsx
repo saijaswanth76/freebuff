@@ -4,6 +4,7 @@ import { Bell, Leaf, LogOut, CheckCheck, X, Menu } from 'lucide-react';
 import { useAuth, HOME_BY_ROLE } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { notificationsAPI, getApiErrorMessage } from '../services/api';
+import { useRealtimeEvent } from '../services/socket';
 import { formatDateTime, ROLE_LABELS } from '../utils/format';
 
 /**
@@ -50,6 +51,13 @@ export default function DashboardLayout({ title, subtitle, links = [], banner = 
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
+
+  // Live inbox: the server pushes every new notification over Socket.IO.
+  useRealtimeEvent('notification:new', (notification) => {
+    if (!notification) return;
+    setNotifications((prev) => [notification, ...prev].slice(0, 8));
+    setUnread((count) => count + 1);
+  });
 
   const handleLogout = async () => {
     await logout();

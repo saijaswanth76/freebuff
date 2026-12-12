@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Handshake, Bike, PackageCheck, ArrowRight, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { Search, Handshake, Bike, PackageCheck, ArrowRight, ShieldAlert, CheckCircle2, LocateFixed, MapPin } from 'lucide-react';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import { LoadingBlock, ErrorNotice, EmptyState } from '../../components/ui';
 import { ngoAPI, getApiErrorMessage } from '../../services/api';
+import { dispatchNgoAPI } from '../../services/dispatchApi';
+import { useToast } from '../../context/ToastContext';
 import { formatDateTime } from '../../utils/format';
 
 /** NGO dashboard: stats + recent activity straight from /api/ngo/dashboard. */
 export default function NgoDashboard() {
+  const toast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [baseForm, setBaseForm] = useState({ latitude: '', longitude: '' });
+  const [savingBase, setSavingBase] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,6 +34,47 @@ export default function NgoDashboard() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const coords = data?.ngo?.location?.coordinates;
+    if (coords?.length === 2) {
+      setBaseForm({ latitude: coords[1], longitude: coords[0] });
+    }
+  }, [data?.ngo?.location]);
+
+  const saveBaseLocation = async () => {
+    const latitude = Number(baseForm.latitude);
+    const longitude = Number(baseForm.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      toast.error('Enter valid latitude and longitude.');
+      return;
+    }
+    setSavingBase(true);
+    try {
+      await dispatchNgoAPI.setLocation({ latitude, longitude });
+      toast.success('NGO base location saved. Automatic dispatch can now find volunteers near your delivery point.');
+      load();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not save the base location.'));
+    } finally {
+      setSavingBase(false);
+    }
+  };
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error('This browser does not support GPS.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => setBaseForm({
+        latitude: position.coords.latitude.toFixed(6),
+        longitude: position.coords.longitude.toFixed(6),
+      }),
+      () => toast.error('Location permission was denied.'),
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
 
   if (loading) return <LoadingBlock label="Loading your NGO dashboard…" />;
   if (error) return <ErrorNotice message={error} onRetry={load} />;
@@ -65,6 +111,37 @@ export default function NgoDashboard() {
         <StatCard icon={Handshake} label="Accepted by us" value={stats.acceptedDonations} tone="green" />
         <StatCard icon={Bike} label="Pending pickups" value={stats.pendingPickups} tone="amber" />
         <StatCard icon={PackageCheck} label="Completed distributions" value={stats.completedDistributions} tone="green" />
+      </div>
+
+      <div className="card p-5">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
+              <MapPin size={17} className="text-accent" /> Dispatch base location
+            </h2>
+            <p className="text-sm text-slate-500 m-0 mt-1">
+              {data.ngo?.location?.coordinates?.length === 2
+                ? 'Saved. Automatic volunteer dispatch starts when you accept a donation with pickup coordinates.'
+                : 'Add your base coordinates to enable automatic volunteer assignment.'}
+            </p>
+          </div>
+          <button type="button" className="btn btn-sm btn-outline" onClick={useMyLocation}>
+            <LocateFixed size={14} /> Use my location
+          </button>
+        </div>
+        <div className="flex flex-wrap items-end gap-3 mt-3">
+          <div>
+            <label className="field-label" htmlFor="ngoLat">Latitude</label>
+            <input id="ngoLat" className="input" type="number" step="any" value={baseForm.latitude} onChange={(e) => setBaseForm((f) => ({ ...f, latitude: e.target.value }))} placeholder="18.5308" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="ngoLng">Longitude</label>
+            <input id="ngoLng" className="input" type="number" step="any" value={baseForm.longitude} onChange={(e) => setBaseForm((f) => ({ ...f, longitude: e.target.value }))} placeholder="73.8478" />
+          </div>
+          <button type="button" className="btn btn-primary" onClick={saveBaseLocation} disabled={savingBase}>
+            {savingBase ? 'Saving…' : 'Save base location'}
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3">

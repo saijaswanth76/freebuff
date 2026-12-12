@@ -1,4 +1,6 @@
 const Notification = require('../models/Notification');
+const { emitToUser } = require('../realtime');
+const { sendPushToUser } = require('./pushService');
 
 /**
  * Fire-and-forget notification helper.
@@ -7,7 +9,18 @@ const Notification = require('../models/Notification');
 const notify = async ({ recipientId, title, message, type = 'INFO', relatedDonationId = null }) => {
   try {
     if (!recipientId) return null;
-    return await Notification.create({ recipientId, title, message, type, relatedDonationId });
+    const record = await Notification.create({ recipientId, title, message, type, relatedDonationId });
+    // Real-time in-app notification (no-op when Socket.IO is not running,
+    // e.g. during REST-only tests).
+    emitToUser(recipientId, 'notification:new', record.toJSON());
+    // Android push. Fire and forget: a missing Firebase key never blocks
+    // the main workflow.
+    sendPushToUser(recipientId, {
+      title,
+      body: message,
+      data: { type, notificationId: String(record._id), donationId: String(relatedDonationId || '') },
+    }).catch(() => {});
+    return record;
   } catch (err) {
     console.warn('[notification] could not create notification:', err.message);
     return null;

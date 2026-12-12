@@ -1,4 +1,5 @@
 const Notification = require('../models/Notification');
+const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/respond');
@@ -51,4 +52,36 @@ const deleteNotification = asyncHandler(async (req, res) => {
   return ok(res, null, 'Notification deleted');
 });
 
-module.exports = { listNotifications, markRead, markAllRead, deleteNotification };
+/** POST /api/notifications/device-token - registers an FCM token for push. */
+const registerDeviceToken = asyncHandler(async (req, res) => {
+  const token = String(req.body.token || '').trim();
+  if (token.length < 20 || token.length > 512) {
+    throw ApiError.badRequest('A valid device token is required');
+  }
+  const platform = ['android', 'ios', 'web'].includes(req.body.platform) ? req.body.platform : 'android';
+  // Keep one entry per token instead of growing the array forever.
+  await User.updateOne({ _id: req.user._id }, { $pull: { pushTokens: { token } } });
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $push: { pushTokens: { $each: [{ token, platform, updatedAt: new Date() }], $slice: -5 } } },
+    { new: true }
+  );
+  return ok(res, { registered: true, devices: user.pushTokens.length }, 'Device registered for push notifications');
+});
+
+/** DELETE /api/notifications/device-token - removes a token on logout. */
+const removeDeviceToken = asyncHandler(async (req, res) => {
+  const token = String(req.body.token || '').trim();
+  if (!token) throw ApiError.badRequest('A device token is required');
+  await User.updateOne({ _id: req.user._id }, { $pull: { pushTokens: { token } } });
+  return ok(res, null, 'Device removed');
+});
+
+module.exports = {
+  listNotifications,
+  markRead,
+  markAllRead,
+  deleteNotification,
+  registerDeviceToken,
+  removeDeviceToken,
+};

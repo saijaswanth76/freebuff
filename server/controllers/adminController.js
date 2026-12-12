@@ -557,6 +557,15 @@ const listVolunteers = asyncHandler(async (req, res) => {
           as: 'taskStats',
         },
       },
+      {
+        $lookup: {
+          from: 'volunteerprofiles',
+          localField: '_id',
+          foreignField: 'userId',
+          as: 'dispatchProfile',
+        },
+      },
+      { $unwind: { path: '$dispatchProfile', preserveNullAndEmptyArrays: true } },
       { $project: { passwordHash: 0, __v: 0 } },
     ]),
     User.countDocuments(match),
@@ -566,7 +575,22 @@ const listVolunteers = asyncHandler(async (req, res) => {
     const byStatus = v.taskStats.reduce((acc, r) => ({ ...acc, [r._id]: r.count }), {});
     const assignedTasks = v.taskStats.reduce((sum, r) => sum + r.count, 0);
     const completedTasks = (byStatus.DELIVERED || 0) + (byStatus.CONFIRMED || 0);
-    return { ...v, byStatus, assignedTasks, completedTasks };
+    const p = v.dispatchProfile || {};
+    return {
+      ...v,
+      byStatus,
+      assignedTasks,
+      completedTasks,
+      dispatch: {
+        identityStatus: p.identityStatus || 'UNVERIFIED',
+        phoneVerified: Boolean(p.phoneVerified),
+        isOnline: Boolean(p.isOnline),
+        availability: p.availability || 'OFFLINE',
+        ratingAverage: p.ratingAverage || 0,
+        completedDeliveries: p.completedDeliveries || 0,
+        currentLocation: p.currentLocation || null,
+      },
+    };
   });
 
   return ok(res, { volunteers, pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 } });

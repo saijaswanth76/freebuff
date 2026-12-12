@@ -184,3 +184,21 @@ Indexes: `{ recipientId: 1 }`, `{ isRead: 1 }`, `{ recipientId: 1, createdAt: -1
    means even a bug in application code cannot create two active tasks for one donation.
 7. **Security by default** — `passwordHash` is `select: false`, stripped from JSON
    output, and never returned by any endpoint.
+
+---
+
+## Live dispatch collections
+
+| Collection | Purpose | Key indexes |
+|------------|---------|-------------|
+| `VolunteerProfile` | One dispatch profile per VOLUNTEER user: verification, online/available state, current GeoJSON point, rating, delivery counters | `userId` unique, `currentLocation` 2dsphere |
+| `Assignment` | One delivery job per donation: pickup/dropoff points, volunteer, lifecycle status, search radius, offer state, timeline, timestamps | unique partial `{ donationId }` where `isActive: true`, `pickup.location` 2dsphere, `dropoff.location` 2dsphere |
+| `AssignmentOffer` | One 20-second offer to one volunteer, with distance, ETA, rank, expiry and response | unique `{ assignmentId, volunteerId }`, `{ status, expiresAt }` |
+| `VolunteerLocation` | Append-only GPS breadcrumbs (7-day TTL) for tracking and support | `location` 2dsphere, TTL on `recordedAt` |
+
+`User`, `Donation`, `Pickup` and `Notification` are reused, not duplicated:
+
+- `User.location` is the NGO base point (GeoJSON Point).
+- `Donation.pickupLocation` is the donor pickup point.
+- `Pickup.assignmentId` links the classic pickup record to its dispatch assignment.
+- `Notification` stores in-app messages; Socket.IO pushes them live and FCM forwards them to Android.

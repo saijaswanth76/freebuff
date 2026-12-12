@@ -1,7 +1,10 @@
 require('dotenv').config();
 
+const http = require('http');
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./config/db');
+const { initRealtime } = require('./realtime');
+const { startDispatchWorker } = require('./services/dispatchService');
 
 // Some environments export PORT=0 or a non-numeric value; treat those as
 // "unset" so students always get the documented port from .env.
@@ -31,13 +34,21 @@ async function start() {
       }
     }
 
-    const server = app.listen(PORT, () => {
+    const server = http.createServer(app);
+    // Socket.IO shares the same port, cookie and JWT secret as the REST API.
+    initRealtime(server);
+    // Safety net for offer timeouts (the primary timer is per offer).
+    const dispatchWorker = startDispatchWorker();
+
+    server.listen(PORT, () => {
       console.log(`\nCommunity Food Donation API listening on http://localhost:${PORT}`);
-      console.log(`Health check: http://localhost:${PORT}/api/health\n`);
+      console.log(`Health check: http://localhost:${PORT}/api/health`);
+      console.log(`Socket.IO path: ${process.env.SOCKET_PATH || '/socket.io'}\n`);
     });
 
     const shutdown = async (signal) => {
       console.log(`\n[server] ${signal} received, shutting down...`);
+      clearInterval(dispatchWorker);
       server.close(async () => {
         await disconnectDB();
         process.exit(0);

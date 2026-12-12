@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authAPI, setAuthToken, onSessionExpired, getApiErrorMessage } from '../services/api';
+import { disconnectSocket } from '../services/socket';
 
 const AuthContext = createContext(null);
 
@@ -65,6 +66,7 @@ export function AuthProvider({ children }) {
           setAuthToken(null);
           writeCachedUser(null);
           setUser(null);
+          disconnectSocket();
         }
         // Network / timeout errors are transient: keep the cached session.
       })
@@ -82,6 +84,7 @@ export function AuthProvider({ children }) {
       onSessionExpired(() => {
         setAuthToken(null);
         writeCachedUser(null);
+        disconnectSocket();
         setUser((prev) => {
           if (prev) setSessionMessage('Your session has expired. Please log in again.');
           return null;
@@ -127,6 +130,7 @@ export function AuthProvider({ children }) {
     writeCachedUser(null);
     setUser(null);
     setSessionMessage('');
+    disconnectSocket();
   }, []);
 
   const refreshUser = useCallback(async () => {

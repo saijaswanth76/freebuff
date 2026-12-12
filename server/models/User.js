@@ -58,6 +58,21 @@ const userSchema = new mongoose.Schema(
       pickupDelays: { type: Boolean, default: true },
     },
     isActive: { type: Boolean, default: true },
+    // Optional base location (GeoJSON Point) used as the NGO delivery point
+    // and for showing donors / NGOs on the live dispatch map.
+    location: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number] },
+    },
+    // Firebase Cloud Messaging registration tokens for Android/web push.
+    pushTokens: [
+      {
+        _id: false,
+        token: { type: String, required: true, maxlength: 512 },
+        platform: { type: String, enum: ['android', 'ios', 'web'], default: 'android' },
+        updatedAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   {
     timestamps: true,
@@ -73,6 +88,7 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ city: 1, role: 1 });
 userSchema.index({ role: 1, isActive: 1 });
+userSchema.index({ location: '2dsphere' });
 
 module.exports = mongoose.model('User', userSchema);
 module.exports.ROLES = ROLES;
