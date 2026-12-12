@@ -85,6 +85,7 @@ export default function Home() {
     blue: { background: '#e7f1ff', color: '#0d6efd' },
     amber: { background: '#fff4e5', color: '#b45309' },
     red: { background: '#fdecec', color: '#b02a37' },
+    slate: { background: '#eef2f6', color: '#334155' },
   };
 
   return (
@@ -222,7 +223,7 @@ export default function Home() {
             <h2 className="section-title mt-2">A role for everyone in the community</h2>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-3 mt-8">
+          <div className="grid gap-5 sm:grid-cols-3 mt-8">
             {ROLES.map((role) => (
               <div key={role.title} className="card card-hover p-6 flex flex-col">
                 <span className="stat-icon mb-4" style={tones[role.tone]}>

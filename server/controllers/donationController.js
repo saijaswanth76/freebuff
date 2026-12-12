@@ -9,7 +9,7 @@ const { buildDonationQuery } = require('../utils/query');
 const { DONATION_STATUS, isExpired, isDonationTransitionAllowed } = require('../utils/statusFlow');
 const DonationHistory = require('../models/DonationHistory');
 const { transitionDonation, getHistory } = require('../services/donationStatusService');
-const { notify } = require('../services/notificationService');
+const { notify, notifyAdmins } = require('../services/notificationService');
 
 /* ------------------------------------------------------------------ */
 /* Field visibility helpers                                            */
@@ -194,6 +194,13 @@ const createDonation = asyncHandler(async (req, res) => {
     updatedByRole: req.user.role,
     note: 'Donation registered by the donor',
     timestamp: new Date(),
+  });
+
+  await notifyAdmins({
+    title: 'New donation submitted',
+    message: `${req.user.name} listed "${donation.foodName}" in ${donation.city}. It is waiting for verification.`,
+    type: 'DONATION',
+    relatedDonationId: donation._id,
   });
 
   return ok(res, { donation }, 'Donation created successfully', 201);

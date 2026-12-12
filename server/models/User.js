@@ -11,7 +11,7 @@ const DONOR_CATEGORIES = [
   'Catering Service',
   'Other',
 ];
-const VERIFICATION_STATUSES = ['NOT_REQUIRED', 'PENDING', 'VERIFIED', 'REJECTED'];
+const VERIFICATION_STATUSES = ['NOT_REQUIRED', 'PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED'];
 
 const userSchema = new mongoose.Schema(
   {
@@ -48,6 +48,15 @@ const userSchema = new mongoose.Schema(
     verificationNote: { type: String, trim: true, maxlength: 500, default: '' },
     // Donors choose what kind of food provider they are.
     donorCategory: { type: String, enum: [...DONOR_CATEGORIES, ''], default: '' },
+    avatarUrl: { type: String, trim: true, maxlength: 500, default: '' },
+    // Optional contact person for NGO accounts.
+    contactPerson: { type: String, trim: true, maxlength: 100, default: '' },
+    notificationPreferences: {
+      emailUpdates: { type: Boolean, default: true },
+      newRegistrations: { type: Boolean, default: true },
+      donationAlerts: { type: Boolean, default: true },
+      pickupDelays: { type: Boolean, default: true },
+    },
     isActive: { type: Boolean, default: true },
   },
   {

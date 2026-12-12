@@ -21,4 +21,16 @@ const notifyMany = (recipientIds, payload) =>
       .map((id) => notify({ ...payload, recipientId: id }))
   );
 
-module.exports = { notify, notifyMany };
+/** Sends the same notification to every active administrator. */
+const notifyAdmins = async (payload) => {
+  try {
+    const User = require('../models/User');
+    const admins = await User.find({ role: 'ADMIN', isActive: true }).select('_id').lean();
+    return await notifyMany(admins.map((a) => a._id), payload);
+  } catch (err) {
+    console.warn('[notification] could not notify admins:', err.message);
+    return [];
+  }
+};
+
+module.exports = { notify, notifyMany, notifyAdmins };

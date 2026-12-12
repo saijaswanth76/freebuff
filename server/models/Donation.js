@@ -66,6 +66,17 @@ const donationSchema = new mongoose.Schema(
 
     imageUrl: { type: String, default: '' },
 
+    // Administrator review of the listing (separate from the lifecycle `status`).
+    verificationStatus: {
+      type: String,
+      enum: ['PENDING', 'VERIFIED', 'REJECTED'],
+      default: 'PENDING',
+      index: true,
+    },
+    verificationNote: { type: String, trim: true, maxlength: 500, default: '' },
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    verifiedAt: { type: Date, default: null },
+
     donorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     acceptedByNgoId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     assignedVolunteerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },

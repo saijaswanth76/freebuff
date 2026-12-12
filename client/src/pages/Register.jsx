@@ -15,8 +15,9 @@ const ROLE_OPTIONS = [
 ];
 
 /**
- * Registration page. The ADMIN role is deliberately absent from the form AND
- * rejected by the backend - admin accounts come from scripts/createAdmin.js.
+ * Registration page — public sign-up for DONOR, NGO and VOLUNTEER accounts.
+ * Administrator accounts are created only by the controlled server script
+ * (npm run create-admin), never by public registration.
  */
 export default function Register() {
   const [params] = useSearchParams();

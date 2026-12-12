@@ -43,7 +43,8 @@ HTTP status codes: `200` OK · `201` Created · `400` validation/invalid transit
 ### Roles
 
 `DONOR`, `NGO`, `VOLUNTEER`, `ADMIN`. Every protected route enforces its role on the
-**backend** (`protect` + `authorize` middleware). The admin role cannot be self-registered.
+**backend** (`protect` + `authorize` middleware). Public registration accepts only
+`DONOR`, `NGO` and `VOLUNTEER`; administrator accounts come from `npm run create-admin`.
 
 ### Reference data
 
@@ -85,7 +86,7 @@ Rules enforced server-side:
 
 **POST /register** body:
 `name` (2–100), `email`, `password` (strong password required), `phone`,
-`role` (`DONOR` | `NGO` | `VOLUNTEER` — **not** `ADMIN`), `city`, optional `address`,
+`role` (`DONOR` | `NGO` | `VOLUNTEER`; `ADMIN` is rejected with 400), `city`, optional `address`,
 `organizationName`, `organizationDescription`, `donorCategory`
 (Household, Restaurant, Hotel, Hostel, College Canteen, Event Organizer, Catering Service, Other),
 `terms: true`.
@@ -174,12 +175,37 @@ Volunteers cannot read or modify tasks assigned to another volunteer (`403`).
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/dashboard` | User/donation counters and recent activity (all DB-derived) |
-| GET | `/users` | Registered users (filters: `role`, `search`, `status`, pagination) |
-| GET | `/donations` | All donations (filters incl. `includeExpired=true`) |
-| GET | `/reports` | Report aggregates for the charts (by status/category, per-month series) |
+| GET | `/dashboard` | User/donation counters, five chart series, recent activity (all DB-derived) |
+| GET | `/users` | Registered users (filters: `role`, `isActive`, `verificationStatus`, `city`, `search`, pagination) |
+| GET | `/users/:id` | One user plus activity summary |
+| PATCH | `/users/:id` | Edit name, email, phone, city, address, organisation |
 | PATCH | `/users/:id/status` | Body `{ isActive: true|false }` — activate/deactivate an account |
-| PATCH | `/ngos/:id/verify` | Body `{ verificationStatus: "VERIFIED"\|"REJECTED", note? }` |
+| DELETE | `/users/:id` | Delete a user (blocked if donations/pickups exist, and for the last admin) |
+| GET | `/donors` | Donors with donation totals and account status |
+| GET | `/ngos` | NGOs with accepted/completed counts and status counters |
+| GET | `/ngos/:id` | NGO profile, donations and pickups |
+| PATCH | `/ngos/:id/approve` | Approve an NGO (status VERIFIED) |
+| PATCH | `/ngos/:id/reject` | Body `{ reason }` — reject an NGO registration |
+| PATCH | `/ngos/:id/status` | Body `{ status: "ACTIVE"\|"SUSPENDED", note? }` |
+| PATCH | `/ngos/:id/verify` | Legacy alias: Body `{ verificationStatus: "VERIFIED"\|"REJECTED", note? }` |
+| GET | `/volunteers` | Volunteers with assigned/completed task counts |
+| GET | `/volunteers/:id` | Volunteer profile and pickup tasks |
+| PATCH | `/volunteers/:id/status` | Body `{ status: "ACTIVE"\|"SUSPENDED" }` |
+| GET | `/donations` | All donations (status, verification, category, city, date, search filters) |
+| GET | `/donations/:id` | Donation, status history and active pickup |
+| PATCH | `/donations/:id/verify` | Body `{ note? }` — mark the listing VERIFIED and notify the donor |
+| PATCH | `/donations/:id/reject` | Body `{ reason }` — set status REJECTED and notify the donor |
+| GET | `/pickups` | Pickup tasks with NGO, volunteer and donation details |
+| GET | `/pickups/:id` | One pickup task |
+| GET | `/distributions` | Delivered/confirmed distributions (filters: `status`, `from`, `to`, `ngoId`) |
+| GET | `/distributions/:id` | One distribution record |
+| GET | `/reports` | Aggregates, daily/monthly series, NGO/volunteer activity (filters `from`, `to`) |
+| GET | `/reports/donations` | Row-level donation report for CSV export |
+| GET | `/reports/distributions` | Row-level distribution report for CSV export |
+| GET | `/audit-logs` | Administrator action log (no secrets are stored) |
+| GET | `/settings` | Current administrator profile |
+| PATCH | `/settings/profile` | Update name, email, phone, city, address, avatar, notification preferences |
+| PATCH | `/settings/password` | Body `{ currentPassword, newPassword }` |
 
 ---
 
@@ -190,6 +216,7 @@ Volunteers cannot read or modify tasks assigned to another volunteer (`403`).
 | GET | `/notifications` | Logged in | List the user's notifications |
 | PATCH | `/notifications/:id/read` | Logged in | Mark one as read |
 | PATCH | `/notifications/read-all` | Logged in | Mark all as read |
+| DELETE | `/notifications/:id` | Logged in | Delete one of your own notifications |
 
 Notifications are created automatically when a donation is accepted, a volunteer is
 assigned/collected/delivered, distribution is confirmed, an NGO is verified, etc.

@@ -278,8 +278,19 @@ const confirmDistribution = asyncHandler(async (req, res) => {
   if (pickup) {
     pickup.status = PICKUP_STATUS.CONFIRMED;
     pickup.confirmedAt = new Date();
+    pickup.distributedAt = new Date();
     if (req.body?.distributionNote) {
+      pickup.distributionNote = String(req.body.distributionNote).slice(0, 500);
       pickup.notes = `${pickup.notes}\nDistribution: ${req.body.distributionNote}`.trim().slice(0, 1000);
+    }
+    if (req.body?.distributedQuantity !== undefined && req.body.distributedQuantity !== '') {
+      const qty = Number(req.body.distributedQuantity);
+      if (Number.isFinite(qty) && qty >= 0) pickup.distributedQuantity = qty;
+    }
+    if (req.body?.distributedUnit) pickup.distributedUnit = String(req.body.distributedUnit).slice(0, 20);
+    if (req.body?.beneficiariesServed !== undefined && req.body.beneficiariesServed !== '') {
+      const count = Number(req.body.beneficiariesServed);
+      if (Number.isInteger(count) && count >= 0) pickup.beneficiariesServed = count;
     }
     await pickup.save();
   }

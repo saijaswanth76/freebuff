@@ -25,7 +25,7 @@ const registerRules = [
   body('phone')
     .matches(/^[0-9+\-\s()]{7,15}$/)
     .withMessage('Please provide a valid phone number (7-15 digits)'),
-  body('role').isIn(['DONOR', 'NGO', 'VOLUNTEER']).withMessage('Choose a valid account type'),
+      body('role').isIn(['DONOR', 'NGO', 'VOLUNTEER']).withMessage('Choose a valid account type'),
   body('city').trim().notEmpty().withMessage('City is required'),
   body('address').optional({ nullable: true }).trim().isLength({ max: 200 }).withMessage('Address is too long'),
   body('organizationName').optional({ nullable: true }).trim().isLength({ max: 120 }),

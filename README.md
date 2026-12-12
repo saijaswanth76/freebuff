@@ -158,14 +158,17 @@ The seed data creates these accounts — **password for all: `Demo@123`**
 | Volunteer | `volunteer@cfds.local` |
 | Volunteer | `volunteer2@cfds.local` |
 
-### Creating the administrator securely
+### Creating an administrator
 
-There is **no public admin registration page**. Create the admin account with:
+Administrator accounts are **never** created by public registration. Create the
+first one from the command line:
 
 ```bash
 cd server
 npm run create-admin     # prompts for name, email, password (or pass CLI arguments)
 ```
+
+Public sign-up accepts only DONOR, NGO and VOLUNTEER accounts.
 
 The script refuses weak passwords, never prints the password, and is safe to re-run
 (it reuses the existing admin account). See `server/scripts/createAdmin.js`.
@@ -197,11 +200,15 @@ The script refuses weak passwords, never prints the password, and is safe to re-
 - Completed task history
 
 ### Administrator
-- Protected dashboard: total users, donors, NGOs, volunteers, donations, and status counters (pending / accepted / collected / distributed / completed / cancelled) — **all computed from database records**
-- User management: activate/deactivate accounts, verify or reject NGO registrations
-- Donation monitoring with status filters and per-donation audit trail
-- Reports page with charts (Recharts): donations by status, by category, per-month trend, user registrations per month
-- Recent platform activity
+- Dedicated admin panel (green accent, responsive sidebar + top bar): Dashboard, User Management, Donor Management, NGO Management, Volunteer Management, Donation Management, Donation Verification, Pickup Management, Distribution Management, Reports & Analytics, Notifications and Settings
+- Dashboard: 10 live KPI cards (users, donors, NGOs, volunteers, donations, pending, verified, completed, active pickups, food distributed) and five Recharts charts, all computed from MongoDB
+- User management: search, role/status/verification filters, profile view, edit, activate/deactivate, delete (blocked while donation or pickup records exist)
+- NGO management: approve, reject with a reason, suspend and reactivate NGO accounts
+- Donation verification queue with safety disclaimer; approve (status VERIFIED flag) or reject (status REJECTED) and notify the donor
+- Pickup and distribution monitoring with filters and detail views; beneficiary personal data is never stored or shown
+- Reports & analytics with date-range filtering, daily/monthly charts, NGO and volunteer activity reports and CSV export
+- Admin notifications, profile/password settings and an audit log of administrator actions (`AuditLog` collection)
+- All `/api/admin` routes re-check the ADMIN role on the server (`protect` + `authorize('ADMIN')`), so a normal user cannot open an admin URL
 
 ### Platform
 - JWT auth in **httpOnly cookies** (Bearer tokens also accepted for API tools like Postman)
@@ -233,7 +240,7 @@ through the Vite proxy (exactly what the browser does):
 5. Donor sees `COMPLETED`; audit trail is complete
 6. Admin counters match the database; admin can open the donation history
 7. Authorization matrix: anonymous/donor/volunteer against admin & NGO routes → `401/403`;
-   wrong password rejected; ADMIN self-registration rejected
+   wrong password rejected; ADMIN self-registration rejected (400)
 
 **Latest results: 65/65 unit tests pass, 29/29 live end-to-end checks pass.**
 

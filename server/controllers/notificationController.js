@@ -41,4 +41,14 @@ const markAllRead = asyncHandler(async (req, res) => {
   return ok(res, null, 'All notifications marked as read');
 });
 
-module.exports = { listNotifications, markRead, markAllRead };
+/** DELETE /api/notifications/:id - removes one of the user's own notifications. */
+const deleteNotification = asyncHandler(async (req, res) => {
+  const notification = await Notification.findOneAndDelete({
+    _id: req.params.id,
+    recipientId: req.user._id,
+  });
+  if (!notification) throw ApiError.notFound('Notification not found');
+  return ok(res, null, 'Notification deleted');
+});
+
+module.exports = { listNotifications, markRead, markAllRead, deleteNotification };

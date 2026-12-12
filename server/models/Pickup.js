@@ -32,6 +32,12 @@ const pickupSchema = new mongoose.Schema(
 
     notes: { type: String, trim: true, maxlength: 1000, default: '' },
     deliveryNotes: { type: String, trim: true, maxlength: 1000, default: '' },
+    // Distribution details recorded by the NGO when it confirms the delivery.
+    distributedQuantity: { type: Number, default: null, min: 0 },
+    distributedUnit: { type: String, trim: true, maxlength: 20, default: '' },
+    beneficiariesServed: { type: Number, default: null, min: 0 },
+    distributionNote: { type: String, trim: true, maxlength: 500, default: '' },
+    distributedAt: { type: Date, default: null },
     // Guarantees one active pickup task per donation.
     isActive: { type: Boolean, default: true, index: true },
   },

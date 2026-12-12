@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 /* Layouts & guards */
 import PublicLayout from './layouts/PublicLayout';
 import DashboardLayout from './layouts/DashboardLayout';
+import AdminLayout from './layouts/AdminLayout';
 import { ProtectedRoute, PublicOnly } from './components/guards';
 import { HOME_BY_ROLE } from './context/AuthContext';
 
@@ -36,8 +37,16 @@ import VolunteerMyTasks from './pages/volunteer/VolunteerMyTasks';
 /* Admin pages */
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsers from './pages/admin/AdminUsers';
+import AdminDonors from './pages/admin/AdminDonors';
+import AdminNgos from './pages/admin/AdminNgos';
+import AdminVolunteers from './pages/admin/AdminVolunteers';
 import AdminDonations from './pages/admin/AdminDonations';
+import AdminVerification from './pages/admin/AdminVerification';
+import AdminPickups from './pages/admin/AdminPickups';
+import AdminDistributions from './pages/admin/AdminDistributions';
 import AdminReports from './pages/admin/AdminReports';
+import AdminNotifications from './pages/admin/AdminNotifications';
+import AdminSettings from './pages/admin/AdminSettings';
 
 import { HandHeart, Handshake, Bike, ShieldCheck } from 'lucide-react';
 
@@ -62,12 +71,6 @@ const volunteerLinks = [
   { to: '/volunteer/my-tasks', label: 'My Assignments', icon: ShieldCheck },
 ];
 
-const adminLinks = [
-  { to: '/admin', label: 'Dashboard', icon: ShieldCheck, end: true },
-  { to: '/admin/users', label: 'User Management', icon: Handshake },
-  { to: '/admin/donations', label: 'Donations', icon: HandHeart },
-  { to: '/admin/reports', label: 'Reports & Charts', icon: Bike },
-];
 
 export default function App() {
   return (
@@ -159,18 +162,22 @@ export default function App() {
         path="/admin"
         element={
           <ProtectedRoute roles={['ADMIN']}>
-            <DashboardLayout
-              title="Administrator Dashboard"
-              subtitle="Monitor users, donations and platform activity across the whole system."
-              links={adminLinks}
-            />
+            <AdminLayout />
           </ProtectedRoute>
         }
       >
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="donors" element={<AdminDonors />} />
+        <Route path="ngos" element={<AdminNgos />} />
+        <Route path="volunteers" element={<AdminVolunteers />} />
         <Route path="donations" element={<AdminDonations />} />
+        <Route path="verification" element={<AdminVerification />} />
+        <Route path="pickups" element={<AdminPickups />} />
+        <Route path="distributions" element={<AdminDistributions />} />
         <Route path="reports" element={<AdminReports />} />
+        <Route path="notifications" element={<AdminNotifications />} />
+        <Route path="settings" element={<AdminSettings />} />
       </Route>
 
       {/* ------------------------------- Fallback --------------------------- */}

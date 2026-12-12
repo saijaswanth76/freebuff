@@ -89,7 +89,9 @@ const FRONTEND_INDEX = path.join(FRONTEND_DIST, 'index.html');
 // Only register the SPA fallback when a build actually exists.
 if (fs.existsSync(FRONTEND_INDEX)) {
   app.use(express.static(FRONTEND_DIST, { index: 'index.html', maxAge: '1h' }));
-  app.get('*', (req, res) => {
+  // Only client-side routes get index.html. Unknown /api and /uploads paths
+  // must still reach the JSON 404 handler below.
+  app.get(/^\/(?!api(?:\/|$)|uploads(?:\/|$)).*/, (req, res) => {
     res.sendFile(FRONTEND_INDEX);
   });
 }

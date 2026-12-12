@@ -4,8 +4,11 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/respond');
 const { signToken, cookieOptions, COOKIE_NAME } = require('../utils/jwt');
+const { notifyAdmins } = require('../services/notificationService');
 
-const PUBLIC_ROLES = ['DONOR', 'NGO', 'VOLUNTEER']; // ADMIN registration is intentionally impossible
+// Public registration is limited to these roles. Administrator accounts are
+// created only by scripts/createAdmin.js so nobody can grant themselves access.
+const PUBLIC_ROLES = ['DONOR', 'NGO', 'VOLUNTEER'];
 
 const issueSession = (res, user) => {
   const token = signToken(user);
@@ -15,8 +18,8 @@ const issueSession = (res, user) => {
 
 /**
  * POST /api/auth/register
- * Public registration. The ADMIN role is not part of the allowed roles, so an
- * administrator account can only be created with the documented script.
+ * Public registration for DONOR, NGO and VOLUNTEER accounts.
+ * ADMIN is intentionally excluded (use scripts/createAdmin.js).
  */
 const register = asyncHandler(async (req, res) => {
   const { name, email, password, phone, role, address, city, organizationName, organizationDescription, donorCategory } = req.body;
@@ -47,6 +50,12 @@ const register = asyncHandler(async (req, res) => {
     organizationDescription: role === 'NGO' ? organizationDescription || '' : '',
     donorCategory: role === 'DONOR' ? donorCategory || 'Household' : '',
     verificationStatus: role === 'NGO' ? 'PENDING' : 'NOT_REQUIRED',
+  });
+
+  await notifyAdmins({
+    title: `New ${role.toLowerCase()} registration`,
+    message: `${user.name} (${user.email}) created a ${role.toLowerCase()} account.`,
+    type: 'ACCOUNT',
   });
 
   const token = issueSession(res, user);
