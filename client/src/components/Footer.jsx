@@ -27,6 +27,8 @@ export default function Footer() {
               { to: '/about', label: 'About Us' },
               { to: '/how-it-works', label: 'How It Works' },
               { to: '/donations', label: 'Available Donations' },
+              { to: '/privacy', label: 'Privacy Policy' },
+              { to: '/download', label: 'Get the Android app' },
             ].map((l) => (
               <li key={l.to}>
                 <Link to={l.to} className="text-slate-600 hover:text-primary-dark no-underline">

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ImagePlus, PlusCircle, X } from 'lucide-react';
+import { Camera, ImagePlus, PlusCircle, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { donationsAPI, statsAPI, getApiErrorMessage } from '../../services/api';
 import { Spinner } from '../../components/ui';
+import { isNativeApp, takePhotoForUpload } from '../../services/native';
 import {
   FALLBACK_FOOD_CATEGORIES,
   FALLBACK_UNITS,
@@ -60,22 +61,34 @@ export default function AddDonation() {
     setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
-  const pickImage = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const acceptImage = (file) => {
+    if (!file) return false;
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
       toast.error('Only JPEG, PNG, WEBP or GIF images are allowed.');
-      e.target.value = '';
-      return;
+      return false;
     }
     if (file.size > 2 * 1024 * 1024) {
       toast.error('Image must be 2 MB or smaller.');
-      e.target.value = '';
-      return;
+      return false;
     }
     if (imagePreview) URL.revokeObjectURL(imagePreview);
     setImage(file);
     setImagePreview(URL.createObjectURL(file));
+    return true;
+  };
+
+  const pickImage = (e) => {
+    if (!acceptImage(e.target.files?.[0])) e.target.value = '';
+  };
+
+  const takePhoto = async () => {
+    try {
+      const file = await takePhotoForUpload();
+      acceptImage(file);
+    } catch (error) {
+      const message = String(error?.message || '');
+      if (!/cancel/i.test(message)) toast.error(message || 'Could not take a photo.');
+    }
   };
 
   const submit = async (e) => {
@@ -160,6 +173,11 @@ export default function AddDonation() {
             <button type="button" className="btn btn-outline" onClick={() => fileRef.current?.click()}>
               <ImagePlus size={17} /> {image ? 'Change image' : 'Choose image'}
             </button>
+            {isNativeApp() ? (
+              <button type="button" className="btn btn-outline" onClick={takePhoto}>
+                <Camera size={17} /> Take photo
+              </button>
+            ) : null}
             <span className="text-xs text-slate-400">JPEG / PNG / WEBP, max 2 MB</span>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={pickImage} className="hidden" />
           </div>

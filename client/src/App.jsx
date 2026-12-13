@@ -15,6 +15,8 @@ import AvailableDonations from './pages/AvailableDonations';
 import DonationDetail from './pages/DonationDetail';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import DownloadApp from './pages/DownloadApp';
 
 /* Donor pages */
 import DonorDashboard from './pages/donor/DonorDashboard';
@@ -89,6 +91,8 @@ export default function App() {
         <Route path="/how-it-works" element={<HowItWorks />} />
         <Route path="/donations" element={<AvailableDonations />} />
         <Route path="/donations/:id" element={<DonationDetail />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/download" element={<DownloadApp />} />
         <Route
           path="/login"
           element={

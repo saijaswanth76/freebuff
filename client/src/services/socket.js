@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { Capacitor } from '@capacitor/core';
 import { getAuthToken } from './api';
 
 /**
@@ -9,9 +10,17 @@ import { getAuthToken } from './api';
  * private rooms the socket may join. In local development Vite proxies
  * /socket.io to Express; in production set VITE_SOCKET_URL to the Render API.
  */
+const NATIVE = Capacitor.isNativePlatform();
+const NATIVE_API_BASE = (
+  import.meta.env.VITE_NATIVE_API_BASE_URL || 'https://food-donation-34al.onrender.com'
+)
+  .trim()
+  .replace(/\/$/, '');
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
 const EXPLICIT_SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || '').trim().replace(/\/$/, '');
-const SOCKET_URL = EXPLICIT_SOCKET_URL || API_BASE || window.location.origin;
+const SOCKET_URL = NATIVE
+  ? NATIVE_API_BASE
+  : EXPLICIT_SOCKET_URL || API_BASE || window.location.origin;
 const SOCKET_PATH = import.meta.env.VITE_SOCKET_PATH || '/socket.io';
 
 let socket = null;

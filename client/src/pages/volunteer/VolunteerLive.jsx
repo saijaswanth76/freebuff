@@ -24,6 +24,13 @@ import { LoadingBlock, ErrorNotice, EmptyState, Spinner } from '../../components
 import { dispatchVolunteerAPI } from '../../services/dispatchApi';
 import { getApiErrorMessage } from '../../services/api';
 import { useRealtimeEvent, useRealtimeStatus } from '../../services/socket';
+import {
+  getCurrentCoordinates,
+  isNativeApp,
+  openNavigation,
+  startBackgroundLocation,
+  stopBackgroundLocation,
+} from '../../services/native';
 import { useToast } from '../../context/ToastContext';
 import { formatDateTime, formatQuantity } from '../../utils/format';
 import {
@@ -145,6 +152,7 @@ export default function VolunteerLive() {
       navigator.geolocation.clearWatch(watchRef.current);
       watchRef.current = null;
     }
+    stopBackgroundLocation();
   }, []);
 
   const pushLocation = useCallback(
@@ -172,13 +180,32 @@ export default function VolunteerLive() {
     []
   );
 
-  const startWatch = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGps({ state: 'error', message: 'This browser does not support GPS.', point: null });
-      return;
-    }
+  const startWatch = useCallback(async () => {
     if (watchRef.current !== null) return;
     setGps((prev) => ({ ...prev, state: 'starting', message: 'Waiting for location permission…' }));
+
+    if (isNativeApp()) {
+      const started = await startBackgroundLocation(
+        (coords) => {
+          setGps({
+            state: 'live',
+            message: 'Background GPS sharing is on',
+            point: { lat: coords.latitude, lng: coords.longitude },
+          });
+          pushLocation(coords);
+        },
+        (message) => setGps({ state: 'error', message, point: null })
+      );
+      if (started) {
+        setGps((prev) => ({ ...prev, state: 'live', message: 'Background GPS sharing is on' }));
+      }
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setGps({ state: 'error', message: 'This device does not support GPS.', point: null });
+      return;
+    }
     watchRef.current = navigator.geolocation.watchPosition(
       (position) => {
         setGps((prev) => ({
@@ -194,7 +221,7 @@ export default function VolunteerLive() {
           state: 'error',
           message:
             err.code === err.PERMISSION_DENIED
-              ? 'Location permission was denied. Enable it in the browser to receive nearby requests.'
+              ? 'Location permission was denied. Enable it in the device settings to receive nearby requests.'
               : 'Could not read your location. Move to an open area and try again.',
           point: null,
         });
@@ -205,18 +232,23 @@ export default function VolunteerLive() {
 
   useEffect(() => {
     if (profile?.isOnline) startWatch();
-    return stopWatch;
-  }, [profile?.isOnline, startWatch, stopWatch]);
+    // Leaving this screen must not stop delivery tracking. Tracking stops when
+    // the volunteer goes offline, logs out or the session expires.
+    return () => {
+      if (watchRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchRef.current);
+        watchRef.current = null;
+      }
+    };
+  }, [profile?.isOnline, startWatch]);
 
-  const requestLocationOnce = () =>
-    new Promise((resolve) => {
-      if (!navigator.geolocation) return resolve(null);
-      navigator.geolocation.getCurrentPosition(
-        (position) => resolve(position.coords),
-        () => resolve(null),
-        { enableHighAccuracy: true, timeout: 15000 }
-      );
-    });
+  const requestLocationOnce = async () => {
+    try {
+      return await getCurrentCoordinates();
+    } catch {
+      return null;
+    }
+  };
 
   const toggleOnline = async () => {
     if (!profile) return;
@@ -238,8 +270,8 @@ export default function VolunteerLive() {
         lastSentRef.current = 0;
         await pushLocation(coords);
         await dispatchVolunteerAPI.setAvailability(true);
-        startWatch();
-        toast.success('You are online. Keep this page open to receive delivery requests.');
+        await startWatch();
+        toast.success('You are online. Background tracking runs while you deliver.');
       }
       await load({ quiet: true });
     } catch (err) {
@@ -565,21 +597,21 @@ export default function VolunteerLive() {
                     {profile?.locationUpdatedAt ? formatDateTime(profile.locationUpdatedAt) : 'Not shared'}
                   </p>
                 </div>
-                <a
-                  className="btn btn-sm btn-outline-primary no-underline"
-                  href={
-                    activeTarget?.target
-                      ? `https://www.google.com/maps/dir/?api=1&destination=${activeTarget.target.lat},${activeTarget.target.lng}&travelmode=driving`
-                      : '#'
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary"
+                  disabled={!activeTarget?.target}
+                  onClick={() =>
+                    activeTarget?.target &&
+                    openNavigation(
+                      activeTarget.target.lat,
+                      activeTarget.target.lng,
+                      activeTarget.targetLabel
+                    )
                   }
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => {
-                    if (!activeTarget?.target) e.preventDefault();
-                  }}
                 >
                   <Navigation size={14} /> Navigate
-                </a>
+                </button>
               </div>
 
               <div className="flex gap-2 flex-wrap mt-4">

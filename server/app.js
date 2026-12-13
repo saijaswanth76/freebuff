@@ -22,10 +22,20 @@ app.use(
   })
 );
 
-const clientOrigins = (process.env.CLIENT_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+// The Capacitor Android shell loads the app from https://localhost, so these
+// app-local origins are always trusted in addition to the configured websites.
+const appOrigins = ['https://localhost', 'capacitor://localhost'];
+const clientOrigins = [
+  ...new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...appOrigins,
+    ...(process.env.CLIENT_ORIGINS || '')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  ]),
+];
 
 app.use(
   cors({

@@ -1,6 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { authAPI, setAuthToken, onSessionExpired, getApiErrorMessage } from '../services/api';
+import {
+  authAPI,
+  notificationsAPI,
+  setAuthToken,
+  onSessionExpired,
+  getApiErrorMessage,
+} from '../services/api';
 import { disconnectSocket } from '../services/socket';
+import { clearStoredPushToken, getStoredPushToken, stopBackgroundLocation } from '../services/native';
 
 const AuthContext = createContext(null);
 
@@ -85,6 +92,7 @@ export function AuthProvider({ children }) {
         setAuthToken(null);
         writeCachedUser(null);
         disconnectSocket();
+        stopBackgroundLocation();
         setUser((prev) => {
           if (prev) setSessionMessage('Your session has expired. Please log in again.');
           return null;
@@ -121,11 +129,19 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
+      const pushToken = await getStoredPushToken();
+      if (pushToken) await notificationsAPI.removeDeviceToken(pushToken);
+    } catch {
+      // A missing network or token must not block logout.
+    }
+    try {
       await authAPI.logout();
     } catch (error) {
       // Ignore network errors on logout - the local session is cleared anyway.
       console.warn('logout failed', error?.message);
     }
+    await stopBackgroundLocation();
+    await clearStoredPushToken();
     setAuthToken(null);
     writeCachedUser(null);
     setUser(null);

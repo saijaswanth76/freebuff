@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminNavbar from '../components/admin/AdminNavbar';
+import MobileTabBar from '../components/MobileTabBar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -23,7 +24,7 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="admin-shell">
+    <div className="admin-shell admin-shell-mobile">
       <AdminSidebar onNavigate={() => setMenuOpen(false)} onLogout={handleLogout} className={menuOpen ? 'open' : ''} />
       {menuOpen ? <div className="fixed inset-0 bg-slate-900/40 z-[65] lg:hidden" onClick={() => setMenuOpen(false)} /> : null}
 
@@ -33,6 +34,11 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      <MobileTabBar
+        role="ADMIN"
+        onMore={(open) => setMenuOpen(open === false ? false : true)}
+      />
     </div>
   );
 }

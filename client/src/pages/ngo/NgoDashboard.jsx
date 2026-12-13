@@ -8,6 +8,7 @@ import { ngoAPI, getApiErrorMessage } from '../../services/api';
 import { dispatchNgoAPI } from '../../services/dispatchApi';
 import { useToast } from '../../context/ToastContext';
 import { formatDateTime } from '../../utils/format';
+import { getCurrentCoordinates } from '../../services/native';
 
 /** NGO dashboard: stats + recent activity straight from /api/ngo/dashboard. */
 export default function NgoDashboard() {
@@ -61,19 +62,16 @@ export default function NgoDashboard() {
     }
   };
 
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error('This browser does not support GPS.');
-      return;
+  const useMyLocation = async () => {
+    try {
+      const coords = await getCurrentCoordinates();
+      setBaseForm({
+        latitude: coords.latitude.toFixed(6),
+        longitude: coords.longitude.toFixed(6),
+      });
+    } catch {
+      toast.error('Location permission was denied. Enable it in the device settings and try again.');
     }
-    navigator.geolocation.getCurrentPosition(
-      (position) => setBaseForm({
-        latitude: position.coords.latitude.toFixed(6),
-        longitude: position.coords.longitude.toFixed(6),
-      }),
-      () => toast.error('Location permission was denied.'),
-      { enableHighAccuracy: true, timeout: 15000 }
-    );
   };
 
   if (loading) return <LoadingBlock label="Loading your NGO dashboard…" />;

@@ -44,3 +44,19 @@ server/node_modules/.cache/
 
 # React
 .env.production
+# Android / Capacitor
+client/android/.gradle/
+client/android/build/
+client/android/app/build/
+client/android/local.properties
+client/android/keystore.properties
+client/android/*.jks
+client/android/*.keystore
+client/android/app/google-services.json
+!client/.env.android
+
+# Android build output
+client/android/app/release/
+
+# Signed build output for uploads (never commit)
+release/

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FreeBuff</string>
+    <string name="title_activity_main">FreeBuff</string>
+    <string name="package_name">com.freebuff.app</string>
+    <string name="custom_url_scheme">com.freebuff.app</string>
+    <string name="default_notification_channel_id">freebuff_delivery</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Delivery tracking</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_push</string>
+    <string name="capacitor_background_geolocation_notification_color">#EA580C</string>
+</resources>

@@ -37,10 +37,18 @@ const tokenFromHandshake = (socket) => {
 function initRealtime(httpServer) {
   if (io) return io;
 
-  const origins = (process.env.CLIENT_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+  const origins = [
+    ...new Set([
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'https://localhost',
+      'capacitor://localhost',
+      ...(process.env.CLIENT_ORIGINS || '')
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ]),
+  ];
 
   io = new Server(httpServer, {
     cors: { origin: origins, credentials: true },

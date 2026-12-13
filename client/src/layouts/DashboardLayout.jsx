@@ -5,6 +5,7 @@ import { useAuth, HOME_BY_ROLE } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { notificationsAPI, getApiErrorMessage } from '../services/api';
 import { useRealtimeEvent } from '../services/socket';
+import MobileTabBar from '../components/MobileTabBar';
 import { formatDateTime, ROLE_LABELS } from '../utils/format';
 
 /**
@@ -103,7 +104,7 @@ export default function DashboardLayout({ title, subtitle, links = [], banner = 
   );
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface dashboard-shell">
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-line">
         <div className="shell h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -209,6 +210,8 @@ export default function DashboardLayout({ title, subtitle, links = [], banner = 
           </div>
         </div>
       </div>
+
+      <MobileTabBar role={user?.role} />
     </div>
   );
 }

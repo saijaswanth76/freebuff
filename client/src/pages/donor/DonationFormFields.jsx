@@ -3,6 +3,7 @@
  * Used by both AddDonation and EditDonation so the two stay in sync.
  */
 import { Info, LocateFixed } from 'lucide-react';
+import { getCurrentCoordinates } from '../../services/native';
 
 export const EMPTY_DONATION = {
   foodName: '',
@@ -61,18 +62,14 @@ export function DonationFields({ form, update, errors = {}, meta }) {
   const field = (name) => ({ id: name, name, value: form[name] ?? '', onChange: update });
   const err = (name) => (errors[name] ? <p className="field-error">{errors[name]}</p> : null);
 
-  const useCurrentLocation = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        update({ target: { name: 'latitude', value: position.coords.latitude.toFixed(6) } });
-        update({ target: { name: 'longitude', value: position.coords.longitude.toFixed(6) } });
-      },
-      () => {
-        // The address fields still work when permission is denied.
-      },
-      { enableHighAccuracy: true, timeout: 15000 }
-    );
+  const useCurrentLocation = async () => {
+    try {
+      const coords = await getCurrentCoordinates();
+      update({ target: { name: 'latitude', value: coords.latitude.toFixed(6) } });
+      update({ target: { name: 'longitude', value: coords.longitude.toFixed(6) } });
+    } catch {
+      // The address fields still work when permission is denied.
+    }
   };
 
   return (

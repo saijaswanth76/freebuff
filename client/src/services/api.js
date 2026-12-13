@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 
 /**
  * Centralised API configuration.
@@ -12,6 +14,15 @@ import axios from 'axios';
  *   primary mechanism; the header exists so API tools / refresh-free setups work.
  */
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
+const NATIVE = Capacitor.isNativePlatform();
+const NATIVE_API_BASE_URL = (
+  import.meta.env.VITE_NATIVE_API_BASE_URL || 'https://food-donation-34al.onrender.com'
+)
+  .trim()
+  .replace(/\/$/, '');
+
+/* The Android WebView cannot use the Vercel /api rewrite or a Vite proxy.
+   Native builds always call the production HTTPS API directly. */
 
 /*
  * The deployed frontend (Vercel) and the local dev server both proxy /api to
@@ -24,7 +35,11 @@ const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\
  * does not break the session. Any other value is honoured as-is.
  */
 const PROXIED_API_ORIGINS = [/^https?:\/\/food-donation-34al\.onrender\.com$/i];
-const baseURL = PROXIED_API_ORIGINS.some((re) => re.test(RAW_BASE_URL)) ? '' : RAW_BASE_URL;
+const baseURL = NATIVE
+  ? NATIVE_API_BASE_URL
+  : PROXIED_API_ORIGINS.some((re) => re.test(RAW_BASE_URL))
+    ? ''
+    : RAW_BASE_URL;
 
 export const api = axios.create({
   baseURL,
@@ -55,9 +70,29 @@ const readStoredToken = () => {
   }
 };
 
-let authToken = readStoredToken();
+let authToken = NATIVE ? null : readStoredToken();
+
+/** Loads the Android app's persisted JWT before React starts making requests. */
+export async function hydrateAuthToken() {
+  if (!NATIVE) return authToken;
+  try {
+    const { value } = await Preferences.get({ key: TOKEN_KEY });
+    authToken = value || null;
+  } catch {
+    authToken = null;
+  }
+  return authToken;
+}
+
 export const setAuthToken = (token) => {
   authToken = token || null;
+  if (NATIVE) {
+    const write = authToken
+      ? Preferences.set({ key: TOKEN_KEY, value: authToken })
+      : Preferences.remove({ key: TOKEN_KEY });
+    write.catch(() => {});
+    return;
+  }
   try {
     if (authToken) window.sessionStorage.setItem(TOKEN_KEY, authToken);
     else window.sessionStorage.removeItem(TOKEN_KEY);
@@ -192,4 +227,6 @@ export const notificationsAPI = {
   list: (params) => api.get('/api/notifications', q(params)).then((r) => r.data),
   markRead: (id) => api.patch(`/api/notifications/${id}/read`).then((r) => r.data),
   markAllRead: () => api.patch('/api/notifications/read-all').then((r) => r.data),
+  registerDeviceToken: (payload) => api.post('/api/notifications/device-token', payload).then((r) => r.data),
+  removeDeviceToken: (token) => api.delete('/api/notifications/device-token', { data: { token } }).then((r) => r.data),
 };

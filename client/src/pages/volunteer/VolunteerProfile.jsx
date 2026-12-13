@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatDateTime } from '../../utils/format';
 import { toLatLng } from '../../utils/geo';
+import { getCurrentCoordinates } from '../../services/native';
 
 /** Volunteer profile and verification management. */
 export default function VolunteerProfile() {
@@ -49,23 +50,18 @@ export default function VolunteerProfile() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const useCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error('This browser does not support GPS.');
-      return;
+  const useCurrentLocation = async () => {
+    try {
+      const coords = await getCurrentCoordinates();
+      setForm((f) => ({
+        ...f,
+        latitude: coords.latitude.toFixed(6),
+        longitude: coords.longitude.toFixed(6),
+      }));
+      toast.success('Current location added to the form. Save to update it.');
+    } catch {
+      toast.error('Location permission was denied. Enable it in the device settings and try again.');
     }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setForm((f) => ({
-          ...f,
-          latitude: position.coords.latitude.toFixed(6),
-          longitude: position.coords.longitude.toFixed(6),
-        }));
-        toast.success('Current location added to the form. Save to update it.');
-      },
-      () => toast.error('Location permission was denied. Enable it in the browser and try again.'),
-      { enableHighAccuracy: true, timeout: 15000 }
-    );
   };
 
   const saveProfile = async (e) => {
