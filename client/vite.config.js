@@ -10,6 +10,13 @@ import tailwindcss from '@tailwindcss/vite';
 // with VITE_PROXY_TARGET when you want to point the dev UI at another API.
 const proxyTarget = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:5000';
 
+// `vite preview` serves the built site. It inherits the dev proxy above, which
+// points at the local Express API and fails with a 500 when that server is not
+// running. Production sends /api and /uploads to the hosted API (vercel.json),
+// so the preview uses the same origin and behaves like the deployed site.
+const previewProxyTarget =
+  process.env.VITE_PROXY_TARGET || 'https://food-donation-34al.onrender.com';
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
@@ -19,6 +26,12 @@ export default defineConfig({
       '/uploads': { target: proxyTarget, changeOrigin: true, secure: false },
       // Socket.IO needs the websocket upgrade through the dev proxy.
       '/socket.io': { target: proxyTarget, changeOrigin: true, secure: false, ws: true },
+    },
+  },
+  preview: {
+    proxy: {
+      '/api': { target: previewProxyTarget, changeOrigin: true },
+      '/uploads': { target: previewProxyTarget, changeOrigin: true },
     },
   },
 });

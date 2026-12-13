@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Leaf, Download, ShieldCheck, Smartphone, CheckCircle2 } from 'lucide-react';
 
-/** Absolute URL of the signed release APK. GitHub keeps this link stable across
- *  every release because it always points at the asset in the latest release. */
-export const APK_URL =
-  'https://github.com/saijaswanth76/freebuff/releases/latest/download/freebuff-1.0.0.apk';
+/** The signed release APK ships with the website: the file lives in `client/public`,
+ *  so Vite copies it to the site root and this path works on every host.
+ *  Change this value when the file name changes. */
+export const APK_URL = '/freebuff-1.0.0.apk';
+
+/** SHA-256 of the file above, so users can check their download. */
+export const APK_SHA256 = 'b07b46ad2c7ba2578768f5b53ea02255da6edc10d00fc255f92cb3b1ab71d4e4';
 
 const STEPS = [
   {
@@ -56,6 +59,7 @@ export default function DownloadApp() {
           </div>
           <a
             href={APK_URL}
+            download="freebuff-1.0.0.apk"
             className="btn btn-primary no-underline shrink-0"
             rel="noopener noreferrer"
           >
@@ -66,10 +70,14 @@ export default function DownloadApp() {
         <div className="alert alert-info mt-5 flex gap-2">
           <ShieldCheck size={18} className="shrink-0 mt-0.5" />
           <p className="m-0 text-sm">
-            The file is signed with the FreeBuff release key. After the download you can check its
-            SHA-256 value against the one shown on the release page.
+            The file is signed with the FreeBuff release key. Check that its SHA-256 value matches
+            the one below.
           </p>
         </div>
+
+        <p className="m-0 mt-3 text-xs text-slate-500 break-all">
+          SHA-256: <code className="text-slate-700">{APK_SHA256}</code>
+        </p>
       </div>
 
       <div className="card p-6 mt-6">

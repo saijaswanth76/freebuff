@@ -181,23 +181,26 @@ the project still builds debug APKs and an unsigned release bundle.
 
 ## 9. Public download without the Play Store
 
-The website page `/download` gives the signed APK to anyone. The button points to a
-file name that must exist in the newest GitHub release:
-
-```text
-https://github.com/saijaswanth76/freebuff/releases/latest/download/freebuff-1.0.0.apk
-```
+The website page `/download` gives the signed APK to anyone. The file ships with the
+site in `client/public/freebuff-1.0.0.apk`, and the button links to `/freebuff-1.0.0.apk`.
+So the download works as soon as the site is deployed; GitHub Releases are optional.
 
 To publish a new version:
 
 1. Increase `versionCode` and `versionName` in `client/android/app/build.gradle`.
 2. Build the APK with `assembleRelease`.
-3. Rename it to `freebuff-<versionName>.apk`.
-4. On GitHub, open **Releases**, **Draft a new release**, tag it (for example `v1.0.0`),
-   attach the APK and put its SHA-256 value in the notes.
-5. Publish the release. The `/download` link then serves the new file.
+3. Copy it to `client/public/freebuff-<versionName>.apk`.
+4. Change `APK_URL` and `APK_SHA256` in `client/src/pages/DownloadApp.jsx` to the new
+   file name and the SHA-256 value from `release/SHA256SUMS.txt`.
+5. Rebuild the site and deploy it.
 
-If the file name changes, change `APK_URL` in `client/src/pages/DownloadApp.jsx`.
+The `headers` block in `client/vercel.json` sets the app content type for every file
+named `freebuff-<version>.apk` (source `/freebuff-(.*)\.apk`), so a new version does
+not need a change to that file.
+
+Optional: also attach the APK to a GitHub release. Open **Releases**, **Draft a new
+release**, tag it (for example `v1.0.0`), attach the file and put its SHA-256 value in
+the notes. Then you can use a GitHub URL for `APK_URL` instead.
 
 ## 10. Google Play checklist
 
