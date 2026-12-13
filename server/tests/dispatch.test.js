@@ -320,18 +320,68 @@ describe('4. Live GPS and delivery progress', () => {
     await volunteerAgent.post('/api/volunteer/location').send({ latitude: 18.5241, longitude: 73.8481 }).expect(429);
   });
 
-  it('moves the delivery through arriving, picked up, on the way and delivered', async () => {
+  it('gives the pickup code to the donor only, never to the volunteer', async () => {
+    const donor = await donorAgent.get(`/api/donations/${state.donationId}/handover-code`).expect(200);
+    assert.match(String(donor.body.data.codes.pickup), /^\d{6}$/);
+    assert.equal(donor.body.data.codes.delivery, undefined, 'the donor must not see the delivery code');
+    state.pickupCode = donor.body.data.codes.pickup;
+
+    await volunteerAgent.get(`/api/donations/${state.donationId}/handover-code`).expect(403);
+  });
+
+  it('blocks the pickup until the donor code is verified', async () => {
     const assignment = await Assignment.findById(state.assignmentId);
     assert.ok(assignment);
-    const steps = ['arriving_at_pickup', 'picked_up', 'on_the_way', 'delivered'];
-    for (const step of steps) {
-      // eslint-disable-next-line no-await-in-loop
-      const res = await volunteerAgent
-        .patch(`/api/volunteer/assignments/${assignment._id}/status`)
-        .send({ status: step })
-        .expect(200);
-      assert.equal(res.body.data.assignment.status, step);
-    }
+
+    const arriving = await volunteerAgent
+      .patch(`/api/volunteer/assignments/${assignment._id}/status`)
+      .send({ status: 'arriving_at_pickup' })
+      .expect(200);
+    assert.equal(arriving.body.data.assignment.status, 'arriving_at_pickup');
+
+    const blocked = await volunteerAgent
+      .patch(`/api/volunteer/assignments/${assignment._id}/status`)
+      .send({ status: 'picked_up' })
+      .expect(400);
+    assert.match(blocked.body.message, /pickup code/i);
+
+    const wrong = await volunteerAgent
+      .post(`/api/volunteer/assignments/${assignment._id}/verify`)
+      .send({ stage: 'pickup', code: '000000' })
+      .expect(400);
+    assert.match(wrong.body.message, /not correct/i);
+
+    const verified = await volunteerAgent
+      .post(`/api/volunteer/assignments/${assignment._id}/verify`)
+      .send({ stage: 'pickup', code: state.pickupCode })
+      .expect(200);
+    assert.equal(verified.body.data.assignment.status, 'picked_up');
+    assert.ok(verified.body.data.assignment.pickupVerifiedAt);
+  });
+
+  it('gives the delivery code to the NGO and completes the delivery once verified', async () => {
+    const assignment = await Assignment.findById(state.assignmentId);
+    const ngo = await ngoAgent.get(`/api/donations/${state.donationId}/handover-code`).expect(200);
+    assert.match(String(ngo.body.data.codes.delivery), /^\d{6}$/);
+    assert.equal(ngo.body.data.codes.pickup, undefined, 'the NGO must not see the pickup code');
+
+    await volunteerAgent
+      .patch(`/api/volunteer/assignments/${assignment._id}/status`)
+      .send({ status: 'on_the_way' })
+      .expect(200);
+
+    const blocked = await volunteerAgent
+      .patch(`/api/volunteer/assignments/${assignment._id}/status`)
+      .send({ status: 'delivered' })
+      .expect(400);
+    assert.match(blocked.body.message, /delivery code/i);
+
+    const verified = await volunteerAgent
+      .post(`/api/volunteer/assignments/${assignment._id}/verify`)
+      .send({ stage: 'delivery', code: ngo.body.data.codes.delivery })
+      .expect(200);
+    assert.equal(verified.body.data.assignment.status, 'delivered');
+
     const donation = await Donation.findById(state.donationId);
     assert.equal(donation.status, 'DISTRIBUTED');
     const profile = await VolunteerProfile.findOne({ userId: state.volunteerId });

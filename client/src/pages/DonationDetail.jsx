@@ -13,8 +13,10 @@ import {
   Eye,
   Handshake,
   Info,
+  KeyRound,
 } from 'lucide-react';
 import { donationsAPI, ngoAPI, getApiErrorMessage, resolveImageUrl } from '../services/api';
+import { handoverAPI } from '../services/dispatchApi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { LoadingBlock, ErrorNotice } from '../components/ui';
@@ -42,6 +44,7 @@ export default function DonationDetail() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmAccept, setConfirmAccept] = useState(false);
+  const [handover, setHandover] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +71,24 @@ export default function DonationDetail() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Pickup code for the donor, delivery code for the NGO. The volunteer never
+  // gets a code, so this request fails for them and is skipped here.
+  useEffect(() => {
+    if (!fullAccess || !user || !['DONOR', 'NGO', 'ADMIN'].includes(user.role)) return undefined;
+    let active = true;
+    handoverAPI
+      .codes(id)
+      .then((res) => {
+        if (active) setHandover(res.data);
+      })
+      .catch(() => {
+        if (active) setHandover(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, fullAccess, user, donation?.status]);
 
   const acceptDonation = async () => {
     setBusy(true);
@@ -228,6 +249,28 @@ export default function DonationDetail() {
 
         {/* Sidebar */}
         <div className="space-y-5">
+          {/* Handover code: the donor reads it out at pickup, the NGO at delivery */}
+          {handover?.codes && (handover.codes.pickup || handover.codes.delivery) ? (
+            <div className="card p-5 border-primary">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider m-0 flex items-center gap-2">
+                <KeyRound size={15} className="text-primary" />
+                {handover.codes.pickup ? 'Pickup code for the volunteer' : 'Delivery code for the volunteer'}
+              </h3>
+              <p className="text-3xl font-extrabold tracking-[0.3em] text-primary-dark m-0 mt-2">
+                {handover.codes.pickup || handover.codes.delivery}
+              </p>
+              <p className="text-xs text-slate-500 m-0 mt-2">
+                {handover.codes.pickup
+                  ? handover.pickupVerified
+                    ? 'The volunteer already confirmed the pickup.'
+                    : 'Read this code to the volunteer when they collect the food. Nothing is marked collected without it.'
+                  : handover.deliveryVerified
+                    ? 'The volunteer already confirmed the delivery.'
+                    : 'Read this code to the volunteer when the food reaches you. Nothing is marked delivered without it.'}
+              </p>
+            </div>
+          ) : null}
+
           {/* Contact / parties */}
           <div className="card p-5">
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider m-0">Contact details</h3>

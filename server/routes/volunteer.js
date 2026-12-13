@@ -83,6 +83,18 @@ router.patch(
   dispatchController.updateDeliveryStatus
 );
 
+router.post(
+  '/assignments/:id/verify',
+  [
+    body('stage').isIn(['pickup', 'delivery']).withMessage('Stage must be pickup or delivery'),
+    body('code').matches(/^\d{6}$/).withMessage('Enter the 6-digit handover code'),
+    body('note').optional({ nullable: true }).trim().isLength({ max: 500 }),
+    body('photoUrl').optional({ nullable: true }).trim().isLength({ max: 500 }),
+  ],
+  validate,
+  dispatchController.verifyHandover
+);
+
 router.get('/tasks', listTasks);
 router.get('/tasks/my', listMyTasks);
 router.get('/tasks/:id', getTask);

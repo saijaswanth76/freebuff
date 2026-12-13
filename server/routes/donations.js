@@ -13,6 +13,7 @@ const {
   cancelDonation,
 } = require('../controllers/donationController');
 const { FOOD_CATEGORIES, UNITS, CLASSIFICATIONS } = require('../models/Donation');
+const dispatchController = require('../controllers/assignmentController');
 
 const donationRules = [
   body('foodName').trim().notEmpty().withMessage('Food name is required').isLength({ max: 120 }),
@@ -39,6 +40,8 @@ const donationRules = [
 router.get('/', optionalAuth, listDonations);
 router.get('/my', protect, authorize('DONOR'), listMyDonations);
 router.get('/:id/history', protect, getDonationHistory);
+// Pickup code for the donor, delivery code for the NGO. Never the volunteer.
+router.get('/:id/handover-code', protect, dispatchController.handoverCodes);
 router.get('/:id', optionalAuth, getDonation);
 
 router.post('/', protect, authorize('DONOR'), upload.single('image'), donationRules, validate, createDonation);

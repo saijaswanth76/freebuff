@@ -37,14 +37,22 @@ const paginationOf = (query, total) => {
 
 const getProfile = asyncHandler(async (req, res) => {
   const profile = await dispatch.ensureProfile(req.user._id);
-  const locationHistory = await VolunteerLocation.find({ volunteerId: req.user._id })
-    .sort({ recordedAt: -1 })
-    .limit(20)
-    .lean();
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const [locationHistory, todayDeliveries, totalDeliveries] = await Promise.all([
+    VolunteerLocation.find({ volunteerId: req.user._id }).sort({ recordedAt: -1 }).limit(20).lean(),
+    Assignment.countDocuments({
+      volunteerId: req.user._id,
+      status: ASSIGNMENT_STATUS.DELIVERED,
+      deliveredAt: { $gte: startOfDay },
+    }),
+    Assignment.countDocuments({ volunteerId: req.user._id, status: ASSIGNMENT_STATUS.DELIVERED }),
+  ]);
   return ok(res, {
     profile,
     user: req.user.toJSON(),
     locationHistory,
+    stats: { todayDeliveries, totalDeliveries },
     dispatchRadiiKm: dispatch.RADII_KM,
     offerTtlSeconds: Math.round(dispatch.OFFER_TTL_MS / 1000),
   });
@@ -256,6 +264,61 @@ const updateDeliveryStatus = asyncHandler(async (req, res) => {
   });
   const populated = await assignmentPopulate(Assignment.findById(assignment._id));
   return ok(res, { assignment: shape(populated) }, 'Delivery status updated');
+});
+
+/**
+ * POST /api/volunteer/assignments/:id/verify
+ * Confirms the pickup or delivery handover with the 6-digit code and moves the
+ * delivery to the next status in one step.
+ */
+const verifyHandover = asyncHandler(async (req, res) => {
+  const assignment = await dispatch.verifyHandover({
+    assignmentId: req.params.id,
+    volunteer: req.user,
+    stage: req.body.stage,
+    code: req.body.code,
+    note: String(req.body.note || '').slice(0, 500),
+    photoUrl: String(req.body.photoUrl || '').slice(0, 500),
+  });
+  const populated = await assignmentPopulate(Assignment.findById(assignment._id));
+  return ok(
+    res,
+    { assignment: shape(populated) },
+    req.body.stage === 'pickup' ? 'Pickup verified' : 'Delivery verified'
+  );
+});
+
+/**
+ * GET /api/donations/:id/handover-code
+ * Gives the pickup code to the donor and the delivery code to the NGO.
+ * The volunteer never receives either code.
+ */
+const handoverCodes = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw ApiError.notFound('Donation not found');
+  const donation = await Donation.findById(req.params.id).select('donorId acceptedByNgoId');
+  if (!donation) throw ApiError.notFound('Donation not found');
+
+  const isDonor = String(donation.donorId || '') === String(req.user._id);
+  const isNgo = String(donation.acceptedByNgoId || '') === String(req.user._id);
+  const isAdmin = req.user.role === 'ADMIN';
+  if (!isDonor && !isNgo && !isAdmin) {
+    throw ApiError.forbidden('Only the donor and the NGO can see the handover code');
+  }
+
+  const assignment = await Assignment.findOne({ donationId: donation._id }).sort({ createdAt: -1 });
+  if (!assignment) return ok(res, { codes: null });
+
+  const codes = {};
+  if (isDonor || isAdmin) codes.pickup = (await dispatch.issueHandoverCode(assignment._id, 'pickup')).code;
+  if (isNgo || isAdmin) codes.delivery = (await dispatch.issueHandoverCode(assignment._id, 'delivery')).code;
+
+  return ok(res, {
+    assignmentId: String(assignment._id),
+    status: assignment.status,
+    codes,
+    pickupVerified: Boolean(assignment.pickupVerifiedAt),
+    deliveryVerified: Boolean(assignment.deliveryVerifiedAt),
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -620,6 +683,8 @@ module.exports = {
   listMyAssignments,
   getMyAssignment,
   updateDeliveryStatus,
+  verifyHandover,
+  handoverCodes,
   adminOverview,
   adminListAssignments,
   adminGetAssignment,

@@ -95,6 +95,16 @@ const assignmentSchema = new mongoose.Schema(
     expiredAt: { type: Date, default: null },
     cancellationReason: { type: String, trim: true, maxlength: 500, default: '' },
 
+    // Handover verification. The codes are never sent to the volunteer;
+    // the donor reads the pickup code and the NGO reads the delivery code.
+    pickupCode: { type: String, default: null, select: false },
+    deliveryCode: { type: String, default: null, select: false },
+    pickupVerifiedAt: { type: Date, default: null },
+    deliveryVerifiedAt: { type: Date, default: null },
+    pickupCodeAttempts: { type: Number, default: 0, min: 0 },
+    deliveryCodeAttempts: { type: Number, default: 0, min: 0 },
+    proofPhotoUrl: { type: String, trim: true, maxlength: 500, default: '' },
+
     assignedBy: { type: String, enum: ['AUTO', 'NGO', 'ADMIN', 'VOLUNTEER'], default: 'AUTO' },
     notes: { type: String, trim: true, maxlength: 1000, default: '' },
     scheduledPickupTime: { type: Date, default: null },

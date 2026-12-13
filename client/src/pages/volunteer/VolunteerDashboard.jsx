@@ -130,7 +130,8 @@ export default function VolunteerDashboard() {
         </ol>
         <div className="flex items-center gap-2 mt-3 text-xs text-slate-400">
           <MapPin size={14} className="text-primary" />
-          Locations are address-based in this version (GPS tracking is a listed future enhancement).
+          Automatic dispatch, live GPS and the 6-digit handover codes are on the{" "}
+          <Link to="/volunteer/live" className="link no-underline">live delivery dashboard</Link>.
         </div>
       </div>
     </div>

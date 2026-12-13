@@ -192,6 +192,20 @@ Public list responses **never expose** donor identity/contact details.
 | GET | `/assignments/current` | Active assignment + dispatch profile |
 | GET | `/assignments/:id` | One assignment + GPS history (owner only) |
 | PATCH | `/assignments/:id/status` | Body `{ status: arriving_at_pickup\|picked_up\|on_the_way\|delivered, note? }` |
+| POST | `/assignments/:id/verify` | Body `{ stage: pickup\|delivery, code, note?, photoUrl? }` — checks the 6-digit handover code and moves the delivery forward |
+
+### Handover verification
+
+Every assignment has two 6-digit codes, created on first use. The donor reads the pickup code
+and the NGO reads the delivery code; the volunteer never receives either one.
+
+| Method | Path | Who | Description |
+|--------|------|-----|-------------|
+| GET | `/api/donations/:id/handover-code` | Donor, NGO, admin | Pickup code for the donor, delivery code for the NGO |
+| POST | `/api/volunteer/assignments/:id/verify` | Assigned volunteer | `pickup` moves to `picked_up`, `delivery` moves to `delivered` |
+
+`PATCH /assignments/:id/status` refuses `picked_up` and `delivered` until the matching code is
+verified. Five wrong codes per stage return `429` and the delivery needs an administrator.
 
 Volunteers cannot read or modify tasks/assignments assigned to another volunteer (`403`).
 A classic task that belongs to an automatic assignment rejects `/tasks/:id/accept` with `409` so a

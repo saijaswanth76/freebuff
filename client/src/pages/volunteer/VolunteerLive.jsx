@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   ArrowRight,
   X,
+  KeyRound,
 } from 'lucide-react';
 import LiveMap from '../../components/map/LiveMap';
 import StatusBadge from '../../components/StatusBadge';
@@ -45,18 +46,20 @@ import {
 const ACTIONS_FOR = {
   assigned: [
     { status: 'arriving_at_pickup', label: 'I reached the pickup', icon: LocateFixed },
-    { status: 'picked_up', label: 'Food picked up', icon: PackageCheck },
+    { status: 'picked_up', label: 'Food picked up', icon: PackageCheck, verify: 'pickup' },
   ],
   accepted: [
     { status: 'arriving_at_pickup', label: 'I reached the pickup', icon: LocateFixed },
-    { status: 'picked_up', label: 'Food picked up', icon: PackageCheck },
+    { status: 'picked_up', label: 'Food picked up', icon: PackageCheck, verify: 'pickup' },
   ],
-  arriving_at_pickup: [{ status: 'picked_up', label: 'Confirm food pickup', icon: PackageCheck }],
+  arriving_at_pickup: [
+    { status: 'picked_up', label: 'Confirm food pickup', icon: KeyRound, verify: 'pickup' },
+  ],
   picked_up: [
     { status: 'on_the_way', label: 'Start delivery', icon: Navigation },
-    { status: 'delivered', label: 'Delivered to NGO', icon: CheckCircle2 },
+    { status: 'delivered', label: 'Delivered to NGO', icon: KeyRound, verify: 'delivery' },
   ],
-  on_the_way: [{ status: 'delivered', label: 'Confirm delivery', icon: CheckCircle2 }],
+  on_the_way: [{ status: 'delivered', label: 'Confirm delivery', icon: KeyRound, verify: 'delivery' }],
 };
 
 function Countdown({ expiresAt, now }) {
@@ -72,6 +75,7 @@ export default function VolunteerLive() {
   const toast = useToast();
   const realtime = useRealtimeStatus();
   const [profile, setProfile] = useState(null);
+  const [stats, setStats] = useState({ todayDeliveries: 0, totalDeliveries: 0 });
   const [user, setUser] = useState(null);
   const [offers, setOffers] = useState([]);
   const [current, setCurrent] = useState(null);
@@ -84,6 +88,7 @@ export default function VolunteerLive() {
   const [gps, setGps] = useState({ state: 'idle', message: '', point: null });
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [verifyForm, setVerifyForm] = useState({ documentType: 'Aadhaar', documentLast4: '', note: '' });
+  const [codeModal, setCodeModal] = useState(null);
   const watchRef = useRef(null);
   const lastSentRef = useRef(0);
 
@@ -98,6 +103,7 @@ export default function VolunteerLive() {
         dispatchVolunteerAPI.assignments({ limit: 50 }),
       ]);
       setProfile(profileRes.data.profile);
+      setStats(profileRes.data.stats || { todayDeliveries: 0, totalDeliveries: 0 });
       setUser(profileRes.data.user);
       setCurrent(currentRes.data.assignment);
       setOffers(offersRes.data.offers || []);
@@ -317,6 +323,27 @@ export default function VolunteerLive() {
       await load({ quiet: true });
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not update the delivery status.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const submitCode = async (e) => {
+    e.preventDefault();
+    if (!current || !codeModal || codeModal.code.length !== 6) return;
+    setBusy('verify');
+    try {
+      await dispatchVolunteerAPI.verifyHandover(current._id, codeModal.stage, codeModal.code);
+      toast.success(
+        codeModal.stage === 'pickup'
+          ? 'Pickup verified. Take the food to the NGO now.'
+          : 'Delivery verified. Thank you for completing the trip.'
+      );
+      if (codeModal.stage === 'delivery') stopWatch();
+      setCodeModal(null);
+      await load({ quiet: true });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'The handover code is not correct.'));
     } finally {
       setBusy('');
     }
@@ -622,7 +649,11 @@ export default function VolunteerLive() {
                       key={action.status}
                       type="button"
                       className={`btn ${action.status === 'delivered' ? 'btn-primary' : 'btn-outline-primary'}`}
-                      onClick={() => moveStatus(action.status, action.label)}
+                      onClick={() =>
+                        action.verify
+                          ? setCodeModal({ stage: action.verify, code: '' })
+                          : moveStatus(action.status, action.label)
+                      }
                       disabled={Boolean(busy)}
                     >
                       {busy === action.status ? <Spinner small label="" /> : <Icon size={16} />} {action.label}
@@ -652,10 +683,14 @@ export default function VolunteerLive() {
                 <p className="text-xs text-slate-500 m-0">{user?.phone} · {user?.city}</p>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+            <div className="grid grid-cols-4 gap-2 mt-4 text-center">
               <div className="mini-stat">
-                <p className="text-lg font-extrabold m-0 text-emerald-700">{profile?.completedDeliveries ?? 0}</p>
-                <p className="text-[11px] text-slate-500 m-0">Delivered</p>
+                <p className="text-lg font-extrabold m-0 text-emerald-700">{stats.todayDeliveries}</p>
+                <p className="text-[11px] text-slate-500 m-0">Today</p>
+              </div>
+              <div className="mini-stat">
+                <p className="text-lg font-extrabold m-0 text-emerald-700">{stats.totalDeliveries}</p>
+                <p className="text-[11px] text-slate-500 m-0">All time</p>
               </div>
               <div className="mini-stat">
                 <p className="text-lg font-extrabold m-0 text-amber-600 flex items-center justify-center gap-1">
@@ -730,6 +765,57 @@ export default function VolunteerLive() {
           </div>
         </div>
       </div>
+
+      {codeModal ? (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Handover code">
+          <div className="modal-card" style={{ maxWidth: 420 }}>
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 m-0">
+                  {codeModal.stage === 'pickup' ? 'Confirm food pickup' : 'Confirm delivery'}
+                </h3>
+                <p className="text-sm text-slate-500 m-0 mt-1">
+                  {codeModal.stage === 'pickup'
+                    ? 'Ask the donor for the 6-digit pickup code.'
+                    : 'Ask the NGO staff for the 6-digit delivery code.'}
+                </p>
+              </div>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setCodeModal(null)} aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={submitCode} className="mt-4 space-y-3">
+              <div>
+                <label className="field-label" htmlFor="handoverCode">Handover code</label>
+                <input
+                  id="handoverCode"
+                  className="input text-center text-2xl font-extrabold tracking-[0.4em]"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={codeModal.code}
+                  onChange={(e) =>
+                    setCodeModal((m) => ({ ...m, code: e.target.value.replace(/\D/g, '').slice(0, 6) }))
+                  }
+                  placeholder="000000"
+                  required
+                />
+                <p className="field-hint">
+                  The donor and the NGO see this code on the donation page. It is never shown to you.
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn btn-outline" onClick={() => setCodeModal(null)} disabled={busy === 'verify'}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={codeModal.code.length !== 6 || busy === 'verify'}>
+                  {busy === 'verify' ? <Spinner small label="" /> : <KeyRound size={16} />} Verify and continue
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
       {verifyOpen ? (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Submit verification">

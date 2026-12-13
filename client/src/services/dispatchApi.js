@@ -17,6 +17,13 @@ export const dispatchVolunteerAPI = {
   assignment: (id) => api.get(`/api/volunteer/assignments/${id}`).then((r) => r.data),
   updateStatus: (id, status, note = '') =>
     api.patch(`/api/volunteer/assignments/${id}/status`, { status, note }).then((r) => r.data),
+  verifyHandover: (id, stage, code, note = '', photoUrl = '') =>
+    api.post(`/api/volunteer/assignments/${id}/verify`, { stage, code, note, photoUrl }).then((r) => r.data),
+};
+
+/** Handover codes: the donor reads the pickup code, the NGO reads the delivery code. */
+export const handoverAPI = {
+  codes: (donationId) => api.get(`/api/donations/${donationId}/handover-code`).then((r) => r.data),
 };
 
 /** NGO-facing dispatch endpoints. */

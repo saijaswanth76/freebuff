@@ -15,6 +15,7 @@
  *   - A short database lock stops two workers from offering the same job at
  *     the same moment.
  */
+const crypto = require('crypto');
 const Assignment = require('../models/Assignment');
 const AssignmentOffer = require('../models/AssignmentOffer');
 const VolunteerProfile = require('../models/VolunteerProfile');
@@ -61,6 +62,115 @@ const toAssignmentJSON = (assignment) => {
   const plain = typeof assignment.toObject === 'function' ? assignment.toObject() : assignment;
   return plain;
 };
+
+/* ------------------------------------------------------------------ */
+/* Handover codes                                                      */
+/* ------------------------------------------------------------------ */
+
+/** The two handover checkpoints and the status moves they unlock. */
+const HANDOVER = Object.freeze({
+  pickup: {
+    field: 'pickupCode',
+    verifiedAt: 'pickupVerifiedAt',
+    attempts: 'pickupCodeAttempts',
+    allowedFrom: [S.ASSIGNED, S.ACCEPTED, S.ARRIVING_AT_PICKUP],
+    nextStatus: S.PICKED_UP,
+    askedBy: 'donor',
+  },
+  delivery: {
+    field: 'deliveryCode',
+    verifiedAt: 'deliveryVerifiedAt',
+    attempts: 'deliveryCodeAttempts',
+    allowedFrom: [S.PICKED_UP, S.ON_THE_WAY],
+    nextStatus: S.DELIVERED,
+    askedBy: 'NGO',
+  },
+});
+
+const MAX_CODE_ATTEMPTS = Math.max(3, Number(process.env.HANDOVER_MAX_ATTEMPTS || 5));
+const newSixDigitCode = () => String(crypto.randomInt(100000, 1000000));
+
+/**
+ * Returns the code for one stage and creates it the first time it is needed.
+ * Legacy assignments get their codes lazily, so no migration is required.
+ */
+async function issueHandoverCode(assignmentId, stage) {
+  const cfg = HANDOVER[stage];
+  if (!cfg) throw ApiError.badRequest('Unknown verification stage');
+
+  const existing = await Assignment.findById(assignmentId).select(`+${cfg.field}`);
+  if (!existing) throw ApiError.notFound('Assignment not found');
+  if (existing[cfg.field]) return { code: existing[cfg.field], assignment: existing };
+
+  const code = newSixDigitCode();
+  const claimed = await Assignment.findOneAndUpdate(
+    { _id: assignmentId, [cfg.field]: { $in: [null, ''] } },
+    { $set: { [cfg.field]: code } },
+    { new: true }
+  ).select(`+${cfg.field}`);
+  if (claimed?.[cfg.field]) return { code: claimed[cfg.field], assignment: claimed };
+
+  const fresh = await Assignment.findById(assignmentId).select(`+${cfg.field}`);
+  return { code: fresh?.[cfg.field] || null, assignment: fresh };
+}
+
+/**
+ * Checks the 6-digit handover code and moves the delivery to the next step.
+ * Only the assigned volunteer can verify, and only from a status where the
+ * handover can really happen. Wrong codes are counted and rate limited.
+ */
+async function verifyHandover({ assignmentId, volunteer, stage, code, note = '', photoUrl = '' }) {
+  const cfg = HANDOVER[stage];
+  if (!cfg) throw ApiError.badRequest('Choose pickup or delivery verification');
+
+  const assignment = await Assignment.findOne({
+    _id: assignmentId,
+    volunteerId: volunteer._id,
+    isActive: true,
+  }).select('+pickupCode +deliveryCode');
+  if (!assignment) throw ApiError.notFound('Assignment not found');
+  if (!cfg.allowedFrom.includes(assignment.status)) {
+    throw ApiError.badRequest(`This delivery is ${assignment.status}. Verification is not possible now.`);
+  }
+  if (assignment[cfg.verifiedAt]) {
+    throw ApiError.conflict('This step is already verified.');
+  }
+
+  const entered = String(code || '').trim();
+  if (!/^\d{6}$/.test(entered)) {
+    throw ApiError.badRequest('Enter the 6-digit code shown to you at the handover.');
+  }
+  if (Number(assignment[cfg.attempts] || 0) >= MAX_CODE_ATTEMPTS) {
+    throw new ApiError(429, 'Too many wrong codes. Ask an administrator to help with this delivery.');
+  }
+
+  const { code: expected } = await issueHandoverCode(assignment._id, stage);
+  if (!expected || entered !== expected) {
+    await Assignment.updateOne({ _id: assignment._id }, { $inc: { [cfg.attempts]: 1 } });
+    throw ApiError.badRequest(`The ${stage} code is not correct. Ask the ${cfg.askedBy} to read it again.`);
+  }
+
+  const now = new Date();
+  const verified = await Assignment.findOneAndUpdate(
+    { _id: assignment._id, volunteerId: volunteer._id, isActive: true, status: assignment.status, [cfg.verifiedAt]: null },
+    {
+      $set: {
+        [cfg.verifiedAt]: now,
+        ...(stage === 'delivery' && photoUrl ? { proofPhotoUrl: String(photoUrl).slice(0, 500) } : {}),
+      },
+      $push: { timeline: timeline(stage === 'pickup' ? S.PICKED_UP : S.DELIVERED, volunteer._id, volunteer.role, note || `${stage} handover verified with the 6-digit code`) },
+    },
+    { new: true }
+  );
+  if (!verified) throw ApiError.conflict('The delivery changed. Please refresh and try again.');
+
+  return updateDeliveryStatus({
+    assignmentId: assignment._id,
+    volunteer,
+    nextStatus: cfg.nextStatus,
+    note: note || `${stage} confirmed with the 6-digit handover code`,
+  });
+}
 
 /** Loads or creates the dispatch profile for a volunteer account. */
 async function ensureProfile(userId) {
@@ -662,6 +772,12 @@ async function updateDeliveryStatus({ assignmentId, volunteer, nextStatus, note 
   if (!allowed.includes(nextStatus)) {
     throw ApiError.badRequest(`Cannot move this delivery from ${assignment.status} to ${nextStatus}`);
   }
+  if (nextStatus === S.PICKED_UP && !assignment.pickupVerifiedAt) {
+    throw ApiError.badRequest('Enter the pickup code given by the donor to confirm the collection.');
+  }
+  if (nextStatus === S.DELIVERED && !assignment.deliveryVerifiedAt) {
+    throw ApiError.badRequest('Enter the delivery code given by the NGO to confirm the handover.');
+  }
 
   const now = new Date();
   const timeField = {
@@ -1056,4 +1172,8 @@ module.exports = {
   recordLocation,
   getCurrentForVolunteer,
   toAssignmentJSON,
+  HANDOVER,
+  MAX_CODE_ATTEMPTS,
+  issueHandoverCode,
+  verifyHandover,
 };
