@@ -15,6 +15,7 @@ import {
   UtensilsCrossed,
   Sprout,
   HeartHandshake,
+  Smartphone,
 } from 'lucide-react';
 import { statsAPI, getApiErrorMessage } from '../services/api';
 
@@ -114,6 +115,9 @@ export default function Home() {
               </Link>
               <Link to="/donations" className="btn btn-outline-primary btn-lg no-underline">
                 <Search size={18} /> Find Food Donations
+              </Link>
+              <Link to="/download" className="btn btn-outline btn-lg no-underline">
+                <Smartphone size={18} /> Get the Android app
               </Link>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 mt-7 text-sm text-slate-500">

@@ -60,7 +60,7 @@ export default function DownloadApp() {
           <a
             href={APK_URL}
             download="freebuff-1.0.0.apk"
-            className="btn btn-primary no-underline shrink-0"
+            className="btn btn-primary btn-lg no-underline shrink-0 w-full sm:w-auto justify-center"
             rel="noopener noreferrer"
           >
             <Download size={17} /> Download APK

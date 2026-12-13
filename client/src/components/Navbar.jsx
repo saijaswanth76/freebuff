@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Menu, X, LayoutDashboard, LogOut, Leaf } from 'lucide-react';
+import { Menu, X, LayoutDashboard, LogOut, Leaf, Smartphone } from 'lucide-react';
 import { useAuth, HOME_BY_ROLE } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ROLE_LABELS } from '../utils/format';
@@ -55,6 +55,9 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden lg:flex items-center gap-2">
+          <Link to="/download" className="btn btn-sm btn-outline-primary no-underline">
+            <Smartphone size={15} /> Get the app
+          </Link>
           {user ? (
             <>
               <span className="text-xs text-slate-500 mr-1">
@@ -97,6 +100,9 @@ export default function Navbar() {
               {l.label}
             </NavLink>
           ))}
+          <Link to="/download" className="btn btn-sm btn-outline-primary no-underline w-full justify-center" onClick={() => setOpen(false)}>
+            <Smartphone size={15} /> Get the app
+          </Link>
           <hr className="divider" />
           {user ? (
             <div className="flex gap-2">
